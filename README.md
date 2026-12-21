@@ -7,8 +7,9 @@
 - **Level Analysis:** reads level structure, gameplay, objects, and visual context.
 - **Section-Based Decoration:** divides a level into sections for focused decoration and review.
 - **AI Designer:** creates decoration plans and generates editable Geometry Dash objects.
-- **Ask AI:** lets users give natural-language decoration instructions, refine results with follow-up requests, and choose whether instructions apply to a section or the whole level.
 - **AI Critic:** reviews rendered previews, identifies visual problems, and sends structured feedback to the Designer.
+- **Live AI Conversation:** displays a chronological Designer–Critic activity feed, including draft summaries, visual feedback, revisions, and approval status.
+- **Ask AI:** lets users give natural-language decoration instructions, refine results with follow-up requests, and choose whether instructions apply to a section or the whole level.
 - **Style Mixing:** combines Modern Glow, Extreme Demon, Artistic, and Detailed Tech styles using user-defined proportions.
 - **Decoration Controls:** adjusts detail, density, object budgets, and Low Detail Mode organization.
 - **Progress Recovery:** saves decoration progress so an interrupted session can be resumed.
@@ -38,11 +39,12 @@ Styles can be combined using user-defined proportions. The proportions guide the
 3. Geometry Dash renders a preview of the section.
 4. The AI Critic reviews the preview and sends structured feedback to the Designer.
 5. The Designer revises the decoration based on that feedback.
-6. Completed sections are combined into a separate decorated level copy.
+6. The Live AI Conversation panel displays the drafts, reviews, and revisions as the cycle runs.
+7. Completed sections are combined into a separate decorated level copy.
 
 ## Architecture
 
-The Geode mod and Python backend communicate through a shared data format. The backend coordinates level analysis, section management, AI generation, preview review, and export. The Designer and Critic form an iterative creation-and-review cycle, while Ask AI gives users direct control over the visual direction.
+The Geode mod and Python backend communicate through a shared data format. The backend coordinates level analysis, section management, AI generation, preview review, and export. The Designer and Critic form an iterative creation-and-review cycle, while the Live AI Conversation panel exposes its progress and Ask AI gives users direct control over the visual direction.
 
 ## License
 
