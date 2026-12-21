@@ -1,79 +1,67 @@
-# File Formats and Ask AI Requirements
+# DSFGDL Functions
 
-This document records product requirements. It does not claim that these
-features are implemented yet.
+This document describes the user-facing functions of DSFGDL.
 
-## Geometry Dash level formats
+## Level Import and Export
 
-DSFGDL must support both:
+- **Import `.gmd`:** open Geometry Dash levels in the `.gmd` format.
+- **Import `.gdlvl`:** open Geometry Dash levels in the `.gdlvl` format.
+- **Export `.gmd`:** save the decorated result in the `.gmd` format.
+- **Export `.gdlvl`:** save the decorated result in the `.gdlvl` format.
+- **Format Detection:** identify the input format and use the corresponding import/export handler.
+- **Data Preservation:** retain level information that is not part of the decoration changes and report unsupported or malformed data instead of silently discarding it.
 
-- `.gmd`
-- `.gdlvl`
+The AI decoration pipeline uses a shared internal level representation, so the decoration functions work consistently across both formats.
 
-The format layer should detect the input format, parse it into a shared
-internal level representation, and preserve information that DSFGDL does not
-need to modify.
+## Ask AI
 
-The decoration pipeline should operate on this shared representation rather
-than having separate AI logic for each file extension.
+**Ask AI** is the natural-language instruction interface built into the Geometry Dash editor.
 
-Import/export requirements:
+Users can:
+- Describe the visual changes they want in ordinary language.
+- Apply an instruction to the current section or the whole level.
+- Give follow-up instructions to refine the current decoration.
+- Request style changes, palette adjustments, block-design improvements, background details, and other visual changes.
 
-1. Identify the format from the file contents where possible, not only the
-   filename extension.
-2. Parse the level into a common representation containing original objects,
-   gameplay-relevant data, groups, colors, triggers, and other required fields.
-3. Keep original data and generated decoration distinguishable.
-4. Export to the appropriate supported format without overwriting the source.
-5. Validate round-trip integrity with test files for both formats.
-6. Report unsupported or malformed files clearly; never silently discard data.
+DSFGDL supplies the relevant level data, style settings, and existing decoration context to the AI Designer. Users do not need to write JSON or provide object IDs.
 
-The exact format specifications and compatibility edge cases must be
-verified against real sample files before implementation is considered done.
+## AI Designer
 
-## Ask AI interface
+- Analyze the selected section and its context.
+- Create a structured decoration plan.
+- Generate actual editable Geometry Dash objects.
+- Follow the selected style mix and Ask AI instructions.
+- Apply AI Critic feedback to improve the decoration.
 
-The native Geometry Dash interface must include an **Ask AI** entry point.
+## AI Critic
 
-Users should be able to type natural-language instructions such as:
+- Inspect rendered Geometry Dash previews together with relevant level data.
+- Detect visual issues such as inconsistent details, weak block design, poor visual balance, and unclear gameplay.
+- Compare sections to maintain consistency across the level.
+- Send structured improvement instructions to the AI Designer.
 
-- "Make this section Detailed Tech with restrained glow."
-- "Keep the current palette, but make the block design more varied."
-- "Add depth to the background without making gameplay harder to read."
+The Critic evaluates and recommends changes; the Designer performs the edits.
 
-The instruction should be sent to the AI Designer as project/section context,
-not treated as an unrestricted command to rewrite the whole level.
+## Section-Based Decoration
 
-Expected behavior:
+- Divide levels into manageable decoration sections.
+- Generate and review each section independently.
+- Keep neighboring sections visually consistent.
+- Combine completed sections into the decorated output.
 
-1. The user chooses whether the instruction applies to the current section
-   or the whole level.
-2. DSFGDL supplies the relevant level data, style settings, and existing
-   decoration context to the model.
-3. The Designer converts the request into a structured decoration plan and
-   editable object changes.
-4. The Critic reviews the resulting rendered preview.
-5. The user can review the proposed changes before they are committed to the
-   separate output copy.
+## Decoration Styles and Controls
 
-The interface should support follow-up instructions and preserve conversation
-context for the current decoration job. It must not require users to write
-technical JSON or object IDs.
+Available styles:
+- **Modern Glow**
+- **Extreme Demon**
+- **Artistic**
+- **Detailed Tech**
 
-Safety and integrity rules:
+Users can mix styles using proportions and control decoration detail, density, object budgets, and Low Detail Mode organization.
 
-- Never modify original gameplay objects unless the user explicitly enables
-  a separate, clearly labeled gameplay-editing feature in the future.
-- Never overwrite the source level.
-- Treat AI output as untrusted until validated by the level-data layer.
-- Reject invalid object data and changes outside the selected scope.
-- Keep an undoable record of generated changes.
+## Level Preservation and Recovery
 
-## Geode mod listing assets
-
-Before public release, prepare:
-- A clear, accurate Geode mod description.
-- A cover image matching the final mod identity and interface.
-
-Do not present placeholder artwork or unfinished feature claims as final
-listing assets.
+- Keep the original level unchanged.
+- Store generated decoration separately from original gameplay.
+- Export the result as a separate level copy.
+- Maintain recoverable decoration progress and undoable generated changes.
