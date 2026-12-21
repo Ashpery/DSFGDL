@@ -1,0 +1,14 @@
+{
+  "section": {
+    "id": "section-01",
+    "bounds": {"left": 0, "right": 300, "bottom": 0, "top": 120},
+    "gameplay_summary": "Cube gameplay; preserve all existing gameplay objects."
+  },
+  "style_mix": {
+    "Modern Glow": 60,
+    "Detailed Tech": 40
+  },
+  "instructions": "Create a readable futuristic frame around the gameplay. Keep the center clear.",
+  "object_budget": 250,
+  "existing_decoration": []
+}
