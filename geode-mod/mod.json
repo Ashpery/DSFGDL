@@ -1,0 +1,11 @@
+{
+  "geode": "$GEODE_VERSION",
+  "gd": {
+    "android": "2.2091"
+  },
+  "id": "ashper.dsfgdl",
+  "name": "DSFGDL",
+  "version": "0.1.0",
+  "developer": "Ashper",
+  "description": "Geometry Dash decoration studio prototype."
+}
