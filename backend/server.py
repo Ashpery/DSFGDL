@@ -6,6 +6,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from dsfgdl_ai import AIError, design_section, critique_section, revise_section
+from character_voices import synthesize_voice
 
 MAX_BODY = 12 * 1024 * 1024
 
@@ -40,6 +41,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/design": design_section,
             "/api/critic": critique_section,
             "/api/revise": revise_section,
+            "/api/voice": synthesize_voice,
         }
         handler = routes.get(self.path)
         if handler is None:
@@ -52,7 +54,15 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(size).decode("utf-8"))
             if not isinstance(payload, dict):
                 raise AIError("Request body must be a JSON object.")
-            self._send(200, {"ok": True, "result": handler(payload)})
+            if self.path == "/api/voice":
+                result = handler(
+                    payload.get("character"),
+                    payload.get("text"),
+                    payload.get("volume", 0.55),
+                )
+            else:
+                result = handler(payload)
+            self._send(200, {"ok": True, "result": result})
         except (AIError, ValueError, TypeError) as exc:
             self._send(400, {"ok": False, "error": str(exc)})
         except Exception as exc:
