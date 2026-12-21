@@ -30,7 +30,11 @@ The server binds to `127.0.0.1:8765` by default.
 - `POST /api/critic` — critique a rendered screenshot and decoration data.
 - `POST /api/revise` — regenerate a plan using Critic feedback.
 
-See `examples/ai-pipeline-request.json` for the Designer request shape. Critic requests include `screenshot_base64` and optional `image_mime`.\n\n## Style presets (first implementation)\n\nThe Designer and Critic accept `style_mix` with any combination of Modern Glow, Extreme Demon, Artistic, and Detailed Tech. Each preset has a built-in visual definition. Percentages are treated as relative weights and normalized to total 100; unknown names, negative values, values above 100, and an all-zero mix are rejected. For example, weights of 60, 50, and 75 are normalized proportionally. Natural-language `instructions` remain available for additional direction.
+See `examples/ai-pipeline-request.json` for the Designer request shape. Critic requests include `screenshot_base64` and optional `image_mime`.
+
+## Style presets (first implementation)
+
+The Designer and Critic accept `style_mix` with any combination of Modern Glow, Extreme Demon, Artistic, and Detailed Tech. Each preset has a built-in visual definition. Percentages are treated as relative weights and normalized to total 100; unknown names, negative values, values above 100, and an all-zero mix are rejected. For example, weights of 60, 50, and 75 are normalized proportionally. Natural-language `instructions` remain available for additional direction.
 
 ## Current boundary
 
