@@ -14,6 +14,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from style_profiles import describe_style_mix, normalize_style_mix
+
 ALLOWED_OBJECT_TYPES = {"block", "spike", "slope", "decoration", "glow", "saw", "text", "line"}
 MAX_OBJECTS = 3000
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
@@ -98,9 +100,14 @@ def validate_decoration_plan(plan: dict[str, Any]) -> dict[str, Any]:
 
 
 def design_section(request: dict[str, Any]) -> dict[str, Any]:
+    try:
+        style_mix = normalize_style_mix(request.get("style_mix", {"Modern Glow": 100}))
+    except ValueError as exc:
+        raise AIError(str(exc)) from exc
     context = {
         "section": request.get("section", {}),
-        "style_mix": request.get("style_mix", {"Modern Glow": 100}),
+        "style_mix": style_mix,
+        "style_definitions": describe_style_mix(style_mix),
         "user_instructions": request.get("instructions", ""),
         "object_budget": min(MAX_OBJECTS, max(1, int(request.get("object_budget", 500)))),
         "existing_decoration": request.get("existing_decoration", []),
@@ -112,7 +119,9 @@ def design_section(request: dict[str, Any]) -> dict[str, Any]:
             "Each object must use type from block, spike, slope, decoration, glow, saw, text, line; "
             "numeric x and y; optional color as #RRGGBB, scale, rotation, opacity, layer, group. "
             "Create decoration only: do not alter gameplay, routes, hazards, hitboxes, or timing. "
-            "Respect the object budget and section bounds. Prefer coherent, readable decoration."
+            "Respect the object budget and section bounds. Prefer coherent, readable decoration. "
+            "Treat the supplied style definitions and percentages as the visual design specification. "
+            "Blend styles proportionally; do not let a minority style dominate the section."
         )},
         {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
     ]
@@ -132,6 +141,10 @@ def critique_section(request: dict[str, Any]) -> dict[str, Any]:
     mime = request.get("image_mime", "image/png")
     if mime not in {"image/png", "image/jpeg", "image/webp"}:
         raise AIError("image_mime must be image/png, image/jpeg, or image/webp.")
+    try:
+        style_mix = normalize_style_mix(request.get("style_mix", {"Modern Glow": 100}))
+    except ValueError as exc:
+        raise AIError(str(exc)) from exc
     model = os.getenv("DSFGDL_VISION_MODEL") or None
     messages = [
         {"role": "system", "content": (
@@ -144,7 +157,8 @@ def critique_section(request: dict[str, Any]) -> dict[str, Any]:
         {"role": "user", "content": [
             {"type": "text", "text": json.dumps({
                 "section": request.get("section", {}),
-                "style_mix": request.get("style_mix", {}),
+                "style_mix": style_mix,
+                "style_definitions": describe_style_mix(style_mix),
                 "previous_section_summary": request.get("previous_section_summary", ""),
                 "decoration_plan": request.get("decoration_plan", {}),
             }, ensure_ascii=False)},
