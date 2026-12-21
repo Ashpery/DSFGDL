@@ -152,7 +152,8 @@ def critique_section(request: dict[str, Any]) -> dict[str, Any]:
             "readability, consistency, composition, style adherence, and gameplay visibility. "
             "Do not edit the level. Return JSON with approved (boolean), score (0-100), "
             "issues (array of concise strings), and revision_instructions (array of actionable "
-            "instructions for the Designer). Never suggest changing original gameplay or hitboxes."
+            "instructions for the Designer). Judge adherence to the supplied style definitions and "
+            "their normalized proportions. Never suggest changing original gameplay or hitboxes."
         )},
         {"role": "user", "content": [
             {"type": "text", "text": json.dumps({
