@@ -17,6 +17,7 @@ protected:
     CCLabelBMFont* m_statusLabel = nullptr;
     dsfgdl::LevelProject m_project;
     std::size_t m_sectionIndex = 0;
+    std::string m_validationError;
 
     bool init(std::string levelName, std::string levelData) {
         if (!Popup::init(360.f, 230.f)) {
@@ -56,6 +57,7 @@ protected:
                 m_project.analysis.sections.size()
             ));
         } else {
+            m_validationError = error;
             log::warn("DSFGDL: level validation failed: {}", error);
             setStatus("Level validation failed. See Geode log.");
         }
@@ -100,6 +102,15 @@ protected:
     }
 
     void onSection(CCObject* sender) {
+        if (!m_validationError.empty()) {
+            FLAlertLayer::create(
+                "Level validation failed",
+                m_validationError,
+                "OK"
+            )->show();
+            return;
+        }
+
         if (m_project.sourceData.empty() || m_project.analysis.objectCount == 0) {
             setStatus("Open a valid level in the editor before using the pipeline.");
             return;
@@ -282,9 +293,27 @@ class $modify(DSFGDL_EditorUI, EditorUI) {
             return;
         }
 
+        auto levelData = cocos2d::ZipUtils::decompressString(
+            level->m_levelString,
+            true,
+            0
+        );
+        if (levelData.empty()) {
+            log::error(
+                "DSFGDL: failed to decompress stored editor level data ({} bytes)",
+                level->m_levelString.size()
+            );
+            FLAlertLayer::create(
+                "DSFGDL",
+                "Could not decompress the level data. Reopen the level and try again.",
+                "OK"
+            )->show();
+            return;
+        }
+
         if (auto popup = DSFGDLWorkspace::create(
             level->m_levelName.c_str(),
-            level->m_levelString.c_str()
+            std::move(levelData)
         )) {
             popup->show();
         } else {
