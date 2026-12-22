@@ -1,26 +1,22 @@
 # DSFGDL
-**Decoration Software For GD Levels** is an AI-powered Geometry Dash level decoration system. It analyzes existing levels, creates editable decorations, and refines them through visual review.
+**Decoration Software For GD Levels** is a Geometry Dash level-processing mod. Its native editor workspace validates the open level's serialized objects, calculates bounds, divides the level into sections, reports data-integrity warnings, and saves a lossless DSFGDL project copy without modifying the source level.
 
 ## Main functions
 
-- **Level Import:** imports Geometry Dash levels in `.gmd` and `.gdlvl` formats.
-- **Level Analysis:** reads level structure, gameplay, objects, and visual context.
-- **Section-Based Decoration:** divides a level into sections for focused decoration and review.
-- **AI Designer:** creates decoration plans and generates editable Geometry Dash objects.
-- **Ask AI:** lets users give natural-language decoration instructions, refine results with follow-up requests, and choose whether instructions apply to a section or the whole level.
-- **AI Critic:** reviews rendered previews, identifies visual problems, and sends structured feedback to the Designer.
-- **Style Mixing:** combines Modern Glow, Extreme Demon, Artistic, and Detailed Tech styles using user-defined proportions.
-- **Decoration Controls:** adjusts detail, density, object budgets, and Low Detail Mode organization.
-- **Progress Recovery:** saves decoration progress so an interrupted session can be resumed.
-- **Level Export:** exports decorated levels in `.gmd` or `.gdlvl` format.
-- **Original-Level Protection:** keeps generated decoration in a separate copy and preserves the source level and its gameplay.
+- **Editor Integration:** opens a DSFGDL workspace for the level currently loaded in the Geometry Dash editor.
+- **Level Validation and Analysis:** validates serialized object IDs and coordinates, then calculates object counts and spatial bounds.
+- **Sectioning:** groups objects into 1,000-unit horizontal sections for later decoration work.
+- **Integrity Review:** reports invalid input and section-boundary warnings before saving.
+- **Level Export:** saves the unchanged level data as a native `.gdlvl` file in Geode's mod data directory, ready to import into Geometry Dash.
+- **Original-Level Protection:** the pipeline never edits the open level or overwrites its game save.
+
+AI generation, rendered-preview Critic review, direct file import, `.gmd` export, and applying generated objects are not implemented yet. Levels must first be opened in Geometry Dash; the pipeline works from the editor's in-memory level data and exports a native `.gdlvl` copy.
 
 ## What DSFGDL consists of
 
-- **Geode mod (C++):** integrates DSFGDL into Geometry Dash and provides its in-game interface.
-- **Python backend:** coordinates level analysis, section management, generation, review, and export.
-- **AI Designer:** plans and creates decorations as editable in-game objects.
-- **AI Critic:** evaluates rendered previews and provides improvement feedback to the Designer.
+- **Geode mod (C++):** integrates DSFGDL into Geometry Dash and provides its in-game interface and local processing services.
+- **Level pipeline:** validates serialized level data, computes analysis and section metadata, and writes a lossless `.gdlvl` copy.
+- **Future AI services:** Designer and Critic integrations require a real generation/review backend and are not represented by mock responses in this prototype.
 
 ## Decoration styles
 
@@ -31,14 +27,12 @@
 
 Styles can be combined using user-defined proportions. The proportions guide the overall visual direction; they are not quotas for generating specific objects.
 
-## How the AI decoration cycle works
+## Current processing cycle
 
-1. DSFGDL analyzes the level and divides it into sections.
-2. The AI Designer creates editable decoration for a section, using the selected styles and any Ask AI instructions.
-3. Geometry Dash renders a preview of the section.
-4. The AI Critic reviews the preview and sends structured feedback to the Designer.
-5. The Designer revises the decoration based on that feedback.
-6. Completed sections are combined into a separate decorated level copy.
+1. Open a level in the Geometry Dash editor and select **DSFGDL**.
+2. The workspace validates the level data and computes its object bounds and sections.
+3. Use **Analyze**, **Sections**, and **Review** to inspect the local processing results.
+4. Select **Save .gdlvl** to write a native Geometry Dash level copy containing the exact source level data. The open level is not changed.
 
 ## Architecture
 

@@ -1,14 +1,24 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/Popup.hpp>
+#include <Geode/cocos/support/zip_support/ZipUtils.h>
+
+#include "LevelPipeline.hpp"
+
+#include <chrono>
+#include <cctype>
+#include <string>
+#include <utility>
 
 using namespace geode::prelude;
 
 class DSFGDLWorkspace final : public Popup {
 protected:
     CCLabelBMFont* m_statusLabel = nullptr;
+    dsfgdl::LevelProject m_project;
+    std::size_t m_sectionIndex = 0;
 
-    bool init() {
+    bool init(std::string levelName, std::string levelData) {
         if (!Popup::init(360.f, 230.f)) {
             return false;
         }
@@ -31,20 +41,30 @@ protected:
         panelAccent->setPosition({21.f, 72.f});
         m_mainLayer->addChild(panelAccent);
 
-        m_statusLabel = CCLabelBMFont::create(
-            "Ready. Choose a section.",
-            "bigFont.fnt"
-        );
+        std::string error;
+        auto style = Mod::get()->getSettingValue<std::string>("default-style");
+        auto ready = dsfgdl::createProject(levelName, style, levelData, m_project, error);
+        m_statusLabel = CCLabelBMFont::create("", "bigFont.fnt");
         m_statusLabel->setScale(0.34f);
         m_statusLabel->setAnchorPoint({0.5f, 0.5f});
         m_statusLabel->setPosition({180.f, 118.f});
         m_mainLayer->addChild(m_statusLabel);
+        if (ready) {
+            setStatus(fmt::format(
+                "Loaded {} objects across {} sections.",
+                m_project.analysis.objectCount,
+                m_project.analysis.sections.size()
+            ));
+        } else {
+            log::warn("DSFGDL: level validation failed: {}", error);
+            setStatus("Level validation failed. See Geode log.");
+        }
 
         auto menu = CCMenu::create();
         menu->setPosition({0.f, 0.f});
         m_mainLayer->addChild(menu);
 
-        const char* labels[] = {"Overview", "Designer", "Critic", "Export"};
+        const char* labels[] = {"Analyze", "Sections", "Review", "Save .gdlvl"};
         const float positions[] = {62.f, 141.f, 220.f, 299.f};
 
         for (int i = 0; i < 4; ++i) {
@@ -62,7 +82,6 @@ protected:
             menu->addChild(item);
         }
 
-        auto style = Mod::get()->getSettingValue<std::string>("default-style");
         auto styleLabel = CCLabelBMFont::create(
             fmt::format("STYLE: {}", style).c_str(),
             "bigFont.fnt"
@@ -74,28 +93,132 @@ protected:
         return true;
     }
 
+    void setStatus(std::string const& text) {
+        if (m_statusLabel) {
+            m_statusLabel->setString(text.c_str());
+        }
+    }
+
     void onSection(CCObject* sender) {
+        if (m_project.sourceData.empty() || m_project.analysis.objectCount == 0) {
+            setStatus("Open a valid level in the editor before using the pipeline.");
+            return;
+        }
+
         auto item = static_cast<CCMenuItem*>(sender);
         switch (item->getTag()) {
-            case 0:
-                m_statusLabel->setString("Overview: workspace ready.");
+            case 0: {
+                auto const& result = m_project.analysis;
+                setStatus(fmt::format(
+                    "{} objects | X {:.0f}-{:.0f} | Y {:.0f}-{:.0f}",
+                    result.objectCount,
+                    result.startX,
+                    result.endX,
+                    result.startY,
+                    result.endY
+                ));
                 break;
-            case 1:
-                m_statusLabel->setString("Designer: decoration tools coming next.");
+            }
+            case 1: {
+                auto const& sections = m_project.analysis.sections;
+                if (sections.empty()) {
+                    setStatus("Sectioning produced no sections.");
+                    break;
+                }
+                auto const& section = sections[m_sectionIndex];
+                setStatus(fmt::format(
+                    "Section {}/{}: {} objects, X {:.0f}-{:.0f}.",
+                    section.index,
+                    sections.size(),
+                    section.objectCount,
+                    section.startX,
+                    section.endX
+                ));
+                m_sectionIndex = (m_sectionIndex + 1) % sections.size();
                 break;
+            }
             case 2:
-                m_statusLabel->setString("Critic: preview review coming next.");
+                if (m_project.analysis.warnings.empty()) {
+                    setStatus("Review passed: level data and section bounds are valid.");
+                } else {
+                    setStatus(fmt::format(
+                        "Review found {} warning(s): {}",
+                        m_project.analysis.warnings.size(),
+                        m_project.analysis.warnings.front()
+                    ));
+                }
                 break;
-            case 3:
-                m_statusLabel->setString("Export: level export coming next.");
+            case 3: {
+                auto safeName = m_project.levelName;
+                for (auto& ch : safeName) {
+                    auto const byte = static_cast<unsigned char>(ch);
+                    if (!std::isalnum(byte) && ch != '-' && ch != '_') {
+                        ch = '-';
+                    }
+                }
+                if (safeName.size() > 64) {
+                    safeName.resize(64);
+                }
+                if (safeName.empty()) {
+                    safeName = "level";
+                }
+                auto timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::system_clock::now().time_since_epoch()
+                ).count();
+                auto filename = fmt::format(
+                    "DSFGDL-{}-{}.gdlvl",
+                    safeName,
+                    timestamp
+                );
+                auto path = Mod::get()->getSaveDir() / filename;
+
+                auto compressedLevel = cocos2d::ZipUtils::compressString(
+                    m_project.sourceData,
+                    false,
+                    -1,
+                    0
+                );
+                std::string plist;
+                std::string exportError;
+                if (compressedLevel.empty() || !compressedLevel.starts_with("H4sI")) {
+                    log::error("DSFGDL: failed to gzip level data for export");
+                    setStatus("Export failed while compressing level data.");
+                    break;
+                }
+                if (!dsfgdl::serializeGdlvlPlist(
+                    m_project,
+                    compressedLevel,
+                    plist,
+                    exportError
+                )) {
+                    log::error("DSFGDL: failed to create .gdlvl plist: {}", exportError);
+                    setStatus("Export failed while preparing level metadata.");
+                    break;
+                }
+
+                auto compressedFile = cocos2d::ZipUtils::compressString(plist, false, -1, 0);
+                if (compressedFile.empty() || !compressedFile.starts_with("H4sI")) {
+                    log::error("DSFGDL: failed to gzip .gdlvl plist for export");
+                    setStatus("Export failed while compressing the .gdlvl file.");
+                    break;
+                }
+
+                auto result = utils::file::writeString(path, compressedFile);
+                if (result.isErr()) {
+                    log::error("DSFGDL: failed to save .gdlvl file: {}", result.unwrapErr());
+                    setStatus("Save failed. See the Geode log for details.");
+                } else {
+                    setStatus(fmt::format("Geometry Dash level saved: {}", filename));
+                }
                 break;
+            }
         }
     }
 
 public:
-    static DSFGDLWorkspace* create() {
+    static DSFGDLWorkspace* create(std::string levelName, std::string levelData) {
         auto ret = new DSFGDLWorkspace();
-        if (ret->init()) {
+        if (ret->init(std::move(levelName), std::move(levelData))) {
             ret->autorelease();
             return ret;
         }
@@ -149,8 +272,27 @@ class $modify(DSFGDL_EditorUI, EditorUI) {
     }
 
     void onDSFGDLButton(CCObject*) {
-        if (auto popup = DSFGDLWorkspace::create()) {
+        auto level = m_editorLayer ? m_editorLayer->m_level : nullptr;
+        if (!level) {
+            FLAlertLayer::create(
+                "DSFGDL",
+                "No level is currently open in the editor.",
+                "OK"
+            )->show();
+            return;
+        }
+
+        if (auto popup = DSFGDLWorkspace::create(
+            level->m_levelName.c_str(),
+            level->m_levelString.c_str()
+        )) {
             popup->show();
+        } else {
+            FLAlertLayer::create(
+                "DSFGDL",
+                "The DSFGDL workspace could not be opened.",
+                "OK"
+            )->show();
         }
     }
 };

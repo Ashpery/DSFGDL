@@ -2,6 +2,14 @@
 
 This document describes the user-facing functions of DSFGDL.
 
+> **Implementation status:** The items below describe the intended product
+> workflow, not currently available features. The current Geode workspace
+> processes level data already loaded in the editor, validates object IDs and
+> coordinates, divides objects into horizontal sections, and saves a lossless
+> native `.gdlvl` copy using the plist and nested gzip/base64 encoding used by
+> Geometry Dash. It does not import files into the editor, export `.gmd`, generate
+> decorations, or provide an AI service.
+
 ## Level Import and Export
 
 - **Import `.gmd`:** open Geometry Dash levels in the `.gmd` format.
