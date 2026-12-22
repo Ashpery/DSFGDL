@@ -1,0 +1,29 @@
+name: Build DSFGDL (Android64)
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "geode-mod/**"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Android64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build Geode mod
+        uses: geode-sdk/build-geode-mod-docker@v1
+        with:
+          target: android64
+          sdk: given
+          path: geode-mod
+          upload: true
