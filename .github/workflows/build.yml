@@ -26,43 +26,24 @@ jobs:
           target: android64
           sdk: given
           path: geode-mod
-          upload: true
+          upload: false
 
-  publish-release:
-    name: Publish direct .geode release
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Download build artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: geode-build-android64
-          path: dist
-
-      - name: Prepare direct Geode package
-        id: package
+      - name: Prepare direct Geode artifact
         shell: bash
         run: |
           set -euo pipefail
-          FILE="$(find dist -type f -name '*.geode' -print -quit)"
+          FILE="$(find geode-mod/build-android64 -type f -name '*.geode' -print -quit)"
           if [ -z "$FILE" ]; then
-            echo "No .geode package found in build artifact"
+            echo "No .geode package found in build output"
+            find geode-mod -type f -name '*.geode' -print
             exit 1
           fi
-          mkdir -p release
-          cp "$FILE" "release/DSFGDL-build-${GITHUB_RUN_NUMBER}.geode"
-          echo "asset=release/DSFGDL-build-${GITHUB_RUN_NUMBER}.geode" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          cp "$FILE" dist/DSFGDL.geode
 
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "build-${GITHUB_RUN_NUMBER}" "${{ steps.package.outputs.asset }}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "DSFGDL Build #${GITHUB_RUN_NUMBER}" \
-            --notes "Automatically published Android64 Geode package from commit ${GITHUB_SHA}." \
-            --prerelease
+      - name: Upload Geode package
+        uses: actions/upload-artifact@v7
+        with:
+          name: DSFGDL.geode
+          path: dist/DSFGDL.geode
+          if-no-files-found: error
