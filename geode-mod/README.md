@@ -8,8 +8,9 @@ This directory contains the Geometry Dash integration.
   level currently open in the editor.
 - The local pipeline validates serialized level objects, computes bounds,
   builds 1,000-unit sections, and reports data-integrity warnings.
-- **Save .gdlvl** writes a lossless native Geometry Dash level copy under the
-  mod's save directory without modifying the open level.
+- **Save .gdlvl** opens the system save picker and writes a lossless native
+  Geometry Dash level copy to a user-selected location without modifying the
+  open level.
 
 This is an internal development prototype. AI decoration, rendered Critic
 previews, direct file import, `.gmd` export, and generated-object insertion are

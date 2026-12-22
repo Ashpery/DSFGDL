@@ -7,7 +7,7 @@
 - **Level Validation and Analysis:** validates serialized object IDs and coordinates, then calculates object counts and spatial bounds.
 - **Sectioning:** groups objects into 1,000-unit horizontal sections for later decoration work.
 - **Integrity Review:** reports invalid input and section-boundary warnings before saving.
-- **Level Export:** saves the unchanged level data as a native `.gdlvl` file in Geode's mod data directory, ready to import into Geometry Dash.
+- **Level Export:** opens the system save picker to save the unchanged level data as a native `.gdlvl` file in a user-selected location, ready to import into Geometry Dash.
 - **Original-Level Protection:** the pipeline never edits the open level or overwrites its game save.
 
 AI generation, rendered-preview Critic review, direct file import, `.gmd` export, and applying generated objects are not implemented yet. Levels must first be opened in Geometry Dash; the pipeline works from the editor's in-memory level data and exports a native `.gdlvl` copy.

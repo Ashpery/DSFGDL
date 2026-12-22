@@ -1,6 +1,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/Popup.hpp>
+#include <Geode/utils/coro.hpp>
+#include <Geode/utils/file.hpp>
 #include <Geode/cocos/support/zip_support/ZipUtils.h>
 
 #include "LevelPipeline.hpp"
@@ -181,8 +183,6 @@ protected:
                     safeName,
                     timestamp
                 );
-                auto path = Mod::get()->getSaveDir() / filename;
-
                 auto compressedLevel = cocos2d::ZipUtils::compressString(
                     m_project.sourceData,
                     false,
@@ -214,13 +214,57 @@ protected:
                     break;
                 }
 
-                auto result = utils::file::writeString(path, compressedFile);
-                if (result.isErr()) {
-                    log::error("DSFGDL: failed to save .gdlvl file: {}", result.unwrapErr());
-                    setStatus("Save failed. See the Geode log for details.");
-                } else {
-                    setStatus(fmt::format("Geometry Dash level saved: {}", filename));
-                }
+                utils::file::FilePickOptions options;
+                options.defaultPath = filename;
+                options.filters.push_back({
+                    "Geometry Dash level",
+                    {"*.gdlvl"},
+                });
+
+                auto self = Ref(this);
+                geode::utils::coro::spawn << [
+                    self,
+                    contents = std::move(compressedFile),
+                    options = std::move(options)
+                ]() mutable -> arc::Future<void> {
+                    auto picked = co_await utils::file::pick(
+                        utils::file::PickMode::SaveFile,
+                        std::move(options)
+                    );
+                    if (picked.isErr()) {
+                        log::error(
+                            "DSFGDL: failed to open save picker: {}",
+                            picked.unwrapErr()
+                        );
+                        queueInMainThread([self] {
+                            self->setStatus("Save picker failed. See the Geode log.");
+                        });
+                        co_return;
+                    }
+
+                    auto path = picked.unwrap();
+                    if (!path) {
+                        queueInMainThread([self] {
+                            self->setStatus("Export cancelled.");
+                        });
+                        co_return;
+                    }
+
+                    auto result = utils::file::writeString(*path, contents);
+                    if (result.isErr()) {
+                        log::error(
+                            "DSFGDL: failed to save .gdlvl file: {}",
+                            result.unwrapErr()
+                        );
+                        queueInMainThread([self] {
+                            self->setStatus("Save failed. See the Geode log.");
+                        });
+                    } else {
+                        queueInMainThread([self] {
+                            self->setStatus("Level exported to the selected location.");
+                        });
+                    }
+                };
                 break;
             }
         }
