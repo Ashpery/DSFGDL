@@ -13,28 +13,31 @@ protected:
             return false;
         }
 
-        this->setTitle("DSFGDL Workspace");
+        this->setTitle("DSFGDL");
 
-        auto subtitle = CCLabelBMFont::create(
-            "AI DECORATION WORKSPACE",
-            "goldFont.fnt"
-        );
-        subtitle->setScale(0.38f);
-        subtitle->setPosition({180.f, 178.f});
+        auto subtitle = CCLabelBMFont::create("DECORATION WORKSPACE", "goldFont.fnt");
+        subtitle->setScale(0.30f);
+        subtitle->setPosition({180.f, 180.f});
         m_mainLayer->addChild(subtitle);
 
-        auto panel = CCLayerColor::create({25, 29, 43, 235});
-        panel->setContentSize({316.f, 88.f});
-        panel->setPosition({22.f, 70.f});
+        // Main message area
+        auto panel = CCLayerColor::create({22, 27, 42, 245});
+        panel->setContentSize({318.f, 92.f});
+        panel->setPosition({21.f, 72.f});
         m_mainLayer->addChild(panel);
 
+        auto panelAccent = CCLayerColor::create({70, 174, 255, 255});
+        panelAccent->setContentSize({3.f, 92.f});
+        panelAccent->setPosition({21.f, 72.f});
+        m_mainLayer->addChild(panelAccent);
+
         m_statusLabel = CCLabelBMFont::create(
-            "Welcome to DSFGDL.\nChoose a workspace section below.",
+            "Ready. Choose a section.",
             "bigFont.fnt"
         );
-        m_statusLabel->setScale(0.42f);
+        m_statusLabel->setScale(0.34f);
         m_statusLabel->setAnchorPoint({0.5f, 0.5f});
-        m_statusLabel->setPosition({180.f, 114.f});
+        m_statusLabel->setPosition({180.f, 118.f});
         m_mainLayer->addChild(m_statusLabel);
 
         auto menu = CCMenu::create();
@@ -47,7 +50,7 @@ protected:
         for (int i = 0; i < 4; ++i) {
             auto sprite = ButtonSprite::create(labels[i]);
             if (!sprite) continue;
-            sprite->setScale(0.58f);
+            sprite->setScale(0.54f);
 
             auto item = CCMenuItemSpriteExtra::create(
                 sprite,
@@ -61,10 +64,10 @@ protected:
 
         auto style = Mod::get()->getSettingValue<std::string>("default-style");
         auto styleLabel = CCLabelBMFont::create(
-            fmt::format("Default style: {}", style).c_str(),
+            fmt::format("STYLE: {}", style).c_str(),
             "bigFont.fnt"
         );
-        styleLabel->setScale(0.34f);
+        styleLabel->setScale(0.30f);
         styleLabel->setPosition({180.f, 18.f});
         m_mainLayer->addChild(styleLabel);
 
@@ -75,24 +78,16 @@ protected:
         auto item = static_cast<CCMenuItem*>(sender);
         switch (item->getTag()) {
             case 0:
-                m_statusLabel->setString(
-                    "Overview\nYour level workspace is ready. Import and analysis will be connected next."
-                );
+                m_statusLabel->setString("Overview: workspace ready.");
                 break;
             case 1:
-                m_statusLabel->setString(
-                    "Designer\nSection-based decoration controls are the next implementation step."
-                );
+                m_statusLabel->setString("Designer: decoration tools coming next.");
                 break;
             case 2:
-                m_statusLabel->setString(
-                    "AI Critic\nPreview review and feedback controls are planned for this panel."
-                );
+                m_statusLabel->setString("Critic: preview review coming next.");
                 break;
             case 3:
-                m_statusLabel->setString(
-                    "Export\nExport controls will be connected after the level pipeline is ready."
-                );
+                m_statusLabel->setString("Export: level export coming next.");
                 break;
         }
     }
@@ -144,9 +139,9 @@ class $modify(DSFGDL_EditorUI, EditorUI) {
         menu->setPosition({winSize.width - 48.f, winSize.height - 38.f});
 
         if (Mod::get()->getSettingValue<bool>("compact-editor-button")) {
-            button->setScale(0.68f);
+            button->setScale(0.62f);
         } else {
-            button->setScale(0.82f);
+            button->setScale(0.78f);
         }
 
         this->addChild(menu, 1000);
