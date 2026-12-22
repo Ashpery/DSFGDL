@@ -1,0 +1,59 @@
+# DSFGDL AI Backend
+
+This is the first working AI-service layer for the Designer/Critic workflow. It uses only the Python standard library.
+
+## Configure
+
+Set these environment variables:
+
+- `DSFGDL_API_KEY` — API key for an OpenAI-compatible provider.
+- `DSFGDL_API_BASE_URL` — API base URL (defaults to `https://api.openai.com/v1`).
+- `DSFGDL_MODEL` — text/Designer model (defaults to `gpt-4o-mini`).
+- `DSFGDL_VISION_MODEL` — optional vision model for the Critic (defaults to the Designer model).
+
+Keep the API key on the backend. Never place it in the Geode mod or commit it to Git.
+
+## Run
+
+From this directory:
+
+```sh
+python server.py
+```
+
+The server binds to `127.0.0.1:8765` by default.
+
+## API
+
+- `GET /health` — backend health.
+- `POST /api/design` — create a section decoration plan (supports `detail`, `density`, `object_budget`, and `style_mix`).
+- `POST /api/critic` — critique a rendered screenshot and decoration data.
+- `POST /api/revise` — regenerate a plan using Critic issues and revision instructions.
+- `POST /api/voice` — synthesize a short nonverbal WAV voice clip for the Designer or Critic.
+- `POST /api/level/analyze` — import `.gmd` or `.gdlvl` (`level_base64` or `level_text`), analyze bounds/objects/channels/groups, and split into decoration sections.
+- `POST /api/level/export` — serialize validated AI decoration plans into non-touch (`121,1`) GD 2.2 objects with allocated color channels (`kS38`) and groups (`57`), and export a separate `.gmd` or `.gdlvl` copy preserving all original gameplay.
+- `GET /api/sessions` — list saved decoration sessions.
+- `POST /api/sessions/save` — persist decoration session progress for recovery (`DSFGDL_SESSIONS_DIR`).
+- `POST /api/sessions/load` — load a saved session by `session_id`.
+
+See `examples/ai-pipeline-request.json` for the Designer request shape. Critic requests include `screenshot_base64` and optional `image_mime`.
+
+## Style presets (first implementation)
+
+The Designer and Critic accept `style_mix` with any combination of Modern Glow, Extreme Demon, Artistic, and Detailed Tech. Each preset has a built-in visual definition. Percentages are treated as relative weights and normalized to total 100; unknown names, negative values, values above 100, and an all-zero mix are rejected. For example, weights of 60, 50, and 75 are normalized proportionally. Natural-language `instructions` remain available for additional direction.
+
+## Character voices (first implementation)
+
+`POST /api/voice` accepts JSON such as `{"character":"designer","text":"Decorating this section now","volume":0.55}`. Set `character` to `designer` or `critic`; `volume` is from 0 to 1. The response contains base64-encoded mono PCM WAV audio, its duration, and the generated syllable count. The voices are synthesized locally with Python's standard library: they are gibberish-like vocal tones, not text-to-speech, and do not speak or reproduce the message text. Designer and Critic use distinct pitch and timbre profiles. Keep playback volume/mute controls in the eventual UI.
+
+## Tests
+
+From the repository root:
+
+```sh
+python3 -m unittest discover -s backend -p "test_*.py" -v
+```
+
+## Current boundary
+
+The backend now supports `.gmd` and `.gdlvl` import/export, section analysis, AI Designer/Critic/Revise, GD object serialization into separate level copies, and session persistence. The Geode C++ mod (`geode-mod/src/main.cpp`) does not yet call this HTTP API, capture editor screenshots for the Critic, or insert generated objects directly inside Geometry Dash; that Geode-to-Python transport and in-editor UI integration is the next milestone. The AI provider must support the Chat Completions API; the Critic additionally requires image input support. Character voice synthesis is available as a backend endpoint, but automatic playback is not wired into a dialogue interface yet.
