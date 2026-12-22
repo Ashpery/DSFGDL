@@ -5,7 +5,41 @@
   },
   "id": "ashper.dsfgdl",
   "name": "DSFGDL",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "developer": "Ashper",
-  "description": "DSFGDL is an AI-powered Geometry Dash decoration tool. It analyzes levels, divides them into sections, and automatically creates editable decorations in your chosen style. An AI Critic reviews previews and requests improvements. Exports decorated levels as separate copies, preserving the original gameplay."
+  "description": "DSFGDL is an AI-powered Geometry Dash decoration tool. It analyzes levels, divides them into sections, and automatically creates editable decorations in your chosen style. An AI Critic reviews previews and requests improvements. Exports decorated levels as separate copies, preserving the original gameplay.",
+  "settings": {
+    "editor-ui-title": {
+      "type": "title",
+      "name": "Editor Interface"
+    },
+    "show-editor-button": {
+      "type": "bool",
+      "name": "Show DSFGDL editor button",
+      "description": "Show or hide the DSFGDL button inside the Geometry Dash level editor.",
+      "default": true
+    },
+    "compact-editor-button": {
+      "type": "bool",
+      "name": "Compact editor button",
+      "description": "Use the smaller DSFGDL editor button.",
+      "default": true
+    },
+    "design-title": {
+      "type": "title",
+      "name": "Decoration Defaults"
+    },
+    "default-style": {
+      "type": "string",
+      "name": "Default decoration style",
+      "description": "The style displayed as the default in the DSFGDL workspace.",
+      "default": "Modern Glow",
+      "one-of": [
+        "Modern Glow",
+        "Extreme Demon",
+        "Artistic",
+        "Detailed Tech"
+      ]
+    }
+  }
 }
