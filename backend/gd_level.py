@@ -201,8 +201,8 @@ def _decode_k4_string(k4_raw: str) -> tuple[str, bool]:
     text = (k4_raw or "").strip()
     if not text:
         return "", False
-    # Uncompressed GD level string typically starts with kS... or contains ';'
-    if ";" in text or text.startswith("kS"):
+    # Uncompressed GD level string typically starts with kS/kA... or contains ';'
+    if ";" in text or text.startswith(("kS", "kA")):
         return text, False
     decoded = _b64_decode_flexible(text)
     if decoded[:2] == b"\x1f\x8b":
@@ -261,6 +261,61 @@ def import_level(raw_bytes: bytes, *, filename: str | None = None) -> ParsedLeve
         k4_element=k4_el,
         k4_was_compressed=was_compressed,
         name=name,
+        header=header,
+        raw_objects=raw_objects,
+        trailing_semicolon=trailing_semicolon,
+    )
+
+
+def import_raw_k4(k4_string: str, *, name: str = "Editor Level", source_format: str = "gmd") -> ParsedLevel:
+    """Wrap a live Geometry Dash k4 level string (plain or compressed) into a ParsedLevel."""
+    if not isinstance(k4_string, str) or not k4_string.strip():
+        raise LevelFormatError("k4_string must be a non-empty level string.")
+    fmt = source_format.lower() if isinstance(source_format, str) else "gmd"
+    if fmt not in {"gmd", "gdlvl"}:
+        raise LevelFormatError(f"Unsupported source_format {source_format!r}; expected 'gmd' or 'gdlvl'.")
+
+    clean_name = name.strip() if isinstance(name, str) and name.strip() else "Editor Level"
+    k4_plain, was_compressed = _decode_k4_string(k4_string)
+
+    root = ET.Element("plist", {"version": "1.0", "gjver": "2.0"})
+    dict_el = ET.SubElement(root, "dict")
+    for k, tag, val in (
+        ("kCEK", "i", "4"),
+        ("k2", "s", clean_name),
+        ("k4", "s", k4_string.strip()),
+        ("k21", "i", "2"),
+    ):
+        k_el = ET.SubElement(dict_el, "k")
+        k_el.text = k
+        v_el = ET.SubElement(dict_el, tag)
+        v_el.text = val
+        if k == "k4":
+            k4_el = v_el
+
+    if not k4_plain:
+        return ParsedLevel(
+            source_format=fmt,
+            xml_root=root,
+            k4_element=k4_el,
+            k4_was_compressed=was_compressed,
+            name=clean_name,
+            header="",
+            raw_objects=[],
+            trailing_semicolon=False,
+        )
+
+    trailing_semicolon = k4_plain.endswith(";")
+    parts = k4_plain.split(";")
+    header = parts[0]
+    raw_objects = [part for part in parts[1:] if part]
+
+    return ParsedLevel(
+        source_format=fmt,
+        xml_root=root,
+        k4_element=k4_el,
+        k4_was_compressed=was_compressed,
+        name=clean_name,
         header=header,
         raw_objects=raw_objects,
         trailing_semicolon=trailing_semicolon,

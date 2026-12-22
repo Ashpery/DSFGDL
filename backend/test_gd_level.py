@@ -1,4 +1,5 @@
 import base64
+import gzip
 import json
 import os
 import tempfile
@@ -8,6 +9,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 from gd_level import (
     LevelFormatError,
@@ -16,6 +18,7 @@ from gd_level import (
     detect_level_format,
     export_level,
     import_level,
+    import_raw_k4,
     parse_gd_object,
     serialize_decoration_plan,
 )
@@ -54,6 +57,20 @@ class GDLevelFormatTests(unittest.TestCase):
         self.assertEqual(level.source_format, "gmd")
         self.assertEqual(level.name, "Neon Test")
         self.assertEqual(len(level.raw_objects), 4)
+
+    def test_imports_raw_k4_plain_and_compressed(self):
+        plain_k4 = "kS38,1_0_2_0_3_0_6_1000;1,1,2,105,3,15,57,1;1,8,2,225,3,15;"
+        plain_lvl = import_raw_k4(plain_k4, name="Live Plain")
+        self.assertEqual(plain_lvl.name, "Live Plain")
+        self.assertEqual(len(plain_lvl.raw_objects), 2)
+
+        gz_k4 = base64.urlsafe_b64encode(gzip.compress(plain_k4.encode("utf-8"))).decode("ascii")
+        gz_lvl = import_raw_k4(gz_k4, name="Live Compressed")
+        self.assertEqual(gz_lvl.name, "Live Compressed")
+        self.assertEqual(gz_lvl.raw_objects, plain_lvl.raw_objects)
+
+        with self.assertRaises(LevelFormatError):
+            import_raw_k4("   ")
 
     def test_analyzes_gmd_and_splits_sections(self):
         level = import_level(_make_sample_gmd_bytes())
@@ -208,6 +225,20 @@ class SessionStoreTests(unittest.TestCase):
                 load_session("../evil", base_dir=tmpdir)
 
 
+def _post_json(url: str, payload: dict) -> tuple[int, dict]:
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read().decode("utf-8"))
+
+
 class BackendHTTPServerTests(unittest.TestCase):
     def test_level_and_session_endpoints_end_to_end(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -222,6 +253,7 @@ class BackendHTTPServerTests(unittest.TestCase):
                 with urllib.request.urlopen(base + "/health", timeout=5) as resp:
                     health = json.loads(resp.read().decode("utf-8"))
                     self.assertTrue(health["ok"])
+                    self.assertEqual(health["version"], "0.2")
 
                 # Analyze .gmd level via HTTP
                 gmd_b64 = base64.b64encode(_make_sample_gmd_bytes("HTTP Level")).decode("ascii")
@@ -238,42 +270,137 @@ class BackendHTTPServerTests(unittest.TestCase):
                 self.assertEqual(analyzed["result"]["name"], "HTTP Level")
 
                 # Export decorated .gdlvl via HTTP
-                export_req = urllib.request.Request(
+                status, exported = _post_json(
                     base + "/api/level/export",
-                    data=json.dumps({
+                    {
                         "level_base64": gmd_b64,
                         "filename": "http.gmd",
                         "output_format": "gdlvl",
                         "plans": [{"objects": [{"type": "glow", "x": 120, "y": 60, "color": "#FF4488"}]}],
-                    }).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
+                    },
                 )
-                with urllib.request.urlopen(export_req, timeout=5) as resp:
-                    exported = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(status, 200)
                 self.assertTrue(exported["ok"])
                 self.assertEqual(exported["result"]["format"], "gdlvl")
                 self.assertEqual(exported["result"]["stats"]["total_object_count"], 5)
 
                 # Save and load session
-                save_req = urllib.request.Request(
+                status, saved = _post_json(
                     base + "/api/sessions/save",
-                    data=json.dumps({"session_id": "http_sess", "level_name": "HTTP Level"}).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
+                    {"session_id": "http_sess", "level_name": "HTTP Level"},
                 )
-                with urllib.request.urlopen(save_req, timeout=5) as resp:
-                    self.assertTrue(json.loads(resp.read().decode("utf-8"))["ok"])
+                self.assertEqual(status, 200)
+                self.assertTrue(saved["ok"])
 
-                load_req = urllib.request.Request(
+                status, loaded = _post_json(
                     base + "/api/sessions/load",
-                    data=json.dumps({"session_id": "http_sess"}).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
+                    {"session_id": "http_sess"},
                 )
-                with urllib.request.urlopen(load_req, timeout=5) as resp:
-                    loaded = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(status, 200)
                 self.assertEqual(loaded["result"]["level_name"], "HTTP Level")
+            finally:
+                server.shutdown()
+                server.server_close()
+                if prev_dir is None:
+                    os.environ.pop("DSFGDL_SESSIONS_DIR", None)
+                else:
+                    os.environ["DSFGDL_SESSIONS_DIR"] = prev_dir
+
+    def test_geode_live_k4_workflow_and_error_handling(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            prev_dir = os.environ.get("DSFGDL_SESSIONS_DIR")
+            os.environ["DSFGDL_SESSIONS_DIR"] = tmpdir
+            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            port = server.server_address[1]
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                live_k4 = (
+                    "kS38,1_40_2_125_3_255_11_255_12_255_13_255_4_-1_6_1000_7_1_15_1_18_0_8_1;"
+                    "1,1,2,105,3,15,21,1,57,1;"
+                    "1,8,2,225,3,15,21,2,57,2;"
+                )
+
+                # 1. Geode analyzes live editor level
+                status, analyzed = _post_json(
+                    base + "/api/level/analyze",
+                    {"k4_string": live_k4, "level_name": "Geode Live", "section_width": 900},
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(analyzed["result"]["name"], "Geode Live")
+                section = analyzed["result"]["sections"][0]
+
+                # 2. Missing API key returns clean HTTP 400 JSON error (never 500)
+                with patch.dict(os.environ, {"DSFGDL_API_KEY": ""}, clear=False):
+                    status, err_resp = _post_json(
+                        base + "/api/level/decorate-section",
+                        {"section": section, "style_mix": {"Modern Glow": 100}},
+                    )
+                self.assertEqual(status, 400)
+                self.assertFalse(err_resp["ok"])
+                self.assertIn("DSFGDL_API_KEY", err_resp["error"])
+
+                # 3. Decorate section returns validated plan + serialized GD objects
+                fake_plan = {
+                    "objects": [
+                        {"type": "glow", "x": 150, "y": 90, "color": "#00FFAA", "layer": "glow", "ldm": True},
+                        {"type": "block", "x": 180, "y": 120, "color": "#112233"},
+                    ],
+                    "notes": "Clean neon accent around starter jump.",
+                }
+                with patch("dsfgdl_ai._chat", return_value=fake_plan):
+                    status, designed = _post_json(
+                        base + "/api/level/decorate-section",
+                        {
+                            "section": section,
+                            "style_mix": {"Modern Glow": 100},
+                            "instructions": "Add neon framing",
+                            "object_budget": 250,
+                            "used_groups": analyzed["result"]["used_groups"],
+                            "used_color_channels": analyzed["result"]["used_color_channels"],
+                        },
+                    )
+                self.assertEqual(status, 200)
+                self.assertTrue(designed["ok"])
+                plan = designed["result"]["plan"]
+                serialized = designed["result"]["serialized"]
+                self.assertEqual(len(serialized["gd_objects"]), 2)
+                self.assertEqual(serialized["master_group"], 3)
+
+                # 4. Export separate .gmd copy from live k4_string + designed plan
+                status, exported = _post_json(
+                    base + "/api/level/export",
+                    {
+                        "k4_string": live_k4,
+                        "level_name": "Geode Live",
+                        "plans": [plan],
+                        "output_format": "gmd",
+                    },
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(exported["result"]["format"], "gmd")
+                self.assertEqual(exported["result"]["stats"]["original_object_count"], 2)
+                self.assertEqual(exported["result"]["stats"]["added_object_count"], 2)
+                self.assertEqual(exported["result"]["stats"]["total_object_count"], 4)
+
+                # Re-import exported .gmd bytes to prove gameplay & metadata integrity
+                gmd_bytes = base64.b64decode(exported["result"]["level_base64"])
+                reimported = import_level(gmd_bytes, filename="Geode_Live_DSFGDL.gmd")
+                self.assertEqual(reimported.name, "Geode Live (DSFGDL)")
+                self.assertEqual(len(reimported.raw_objects), 4)
+
+                # 5. Graceful 400 on invalid k4_string / empty plans
+                status, bad_analyze = _post_json(base + "/api/level/analyze", {"k4_string": "   "})
+                self.assertEqual(status, 400)
+                self.assertFalse(bad_analyze["ok"])
+
+                status, bad_export = _post_json(
+                    base + "/api/level/export",
+                    {"k4_string": live_k4, "plans": []},
+                )
+                self.assertEqual(status, 400)
+                self.assertFalse(bad_export["ok"])
             finally:
                 server.shutdown()
                 server.server_close()

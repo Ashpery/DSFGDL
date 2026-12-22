@@ -30,7 +30,8 @@ The server binds to `127.0.0.1:8765` by default.
 - `POST /api/critic` — critique a rendered screenshot and decoration data.
 - `POST /api/revise` — regenerate a plan using Critic issues and revision instructions.
 - `POST /api/voice` — synthesize a short nonverbal WAV voice clip for the Designer or Critic.
-- `POST /api/level/analyze` — import `.gmd` or `.gdlvl` (`level_base64` or `level_text`), analyze bounds/objects/channels/groups, and split into decoration sections.
+- `POST /api/level/analyze` — import `.gmd`, `.gdlvl` (`level_base64` / `level_text`), or live editor `k4_string`, analyze bounds/objects/channels/groups, and split into decoration sections.
+- `POST /api/level/decorate-section` — run the AI Designer on a section and return both the validated plan and serialized non-touch (`121,1`) GD 2.2 objects + `kS38` color entries.
 - `POST /api/level/export` — serialize validated AI decoration plans into non-touch (`121,1`) GD 2.2 objects with allocated color channels (`kS38`) and groups (`57`), and export a separate `.gmd` or `.gdlvl` copy preserving all original gameplay.
 - `GET /api/sessions` — list saved decoration sessions.
 - `POST /api/sessions/save` — persist decoration session progress for recovery (`DSFGDL_SESSIONS_DIR`).
@@ -56,4 +57,4 @@ python3 -m unittest discover -s backend -p "test_*.py" -v
 
 ## Current boundary
 
-The backend now supports `.gmd` and `.gdlvl` import/export, section analysis, AI Designer/Critic/Revise, GD object serialization into separate level copies, and session persistence. The Geode C++ mod (`geode-mod/src/main.cpp`) does not yet call this HTTP API, capture editor screenshots for the Critic, or insert generated objects directly inside Geometry Dash; that Geode-to-Python transport and in-editor UI integration is the next milestone. The AI provider must support the Chat Completions API; the Critic additionally requires image input support. Character voice synthesis is available as a backend endpoint, but automatic playback is not wired into a dialogue interface yet.
+The backend supports `.gmd`, `.gdlvl`, and live `k4_string` import/export, section analysis, AI Designer/Critic/Revise, GD object serialization into separate level copies, and session persistence. The Geode C++ mod (`geode-mod/src/main.cpp`) connects to `/health`, `/api/level/analyze`, `/api/level/decorate-section`, `/api/level/export`, and `/api/sessions/save`, saving exported `.gmd` copies into the mod save directory. In-editor screenshot capture for the AI Critic and direct in-editor object insertion remain upcoming milestones. The AI provider must support the Chat Completions API; the Critic additionally requires image input support. Character voice synthesis is available as a backend endpoint, but automatic playback is not wired into a dialogue interface yet.

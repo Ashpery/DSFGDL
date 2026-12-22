@@ -40,6 +40,32 @@
         "Artistic",
         "Detailed Tech"
       ]
+    },
+    "object-budget": {
+      "type": "int",
+      "name": "Section object budget",
+      "description": "Maximum number of decoration objects requested per section.",
+      "default": 250,
+      "min": 25,
+      "max": 3000
+    },
+    "backend-title": {
+      "type": "title",
+      "name": "Backend Connection"
+    },
+    "backend-url": {
+      "type": "string",
+      "name": "Backend URL",
+      "description": "Base URL of the DSFGDL Python backend (e.g. http://127.0.0.1:8765 or your PC LAN IP).",
+      "default": "http://127.0.0.1:8765"
+    },
+    "request-timeout": {
+      "type": "int",
+      "name": "Request timeout (seconds)",
+      "description": "Maximum time to wait for Python backend requests.",
+      "default": 60,
+      "min": 5,
+      "max": 300
     }
   }
 }

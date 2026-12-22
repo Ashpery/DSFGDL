@@ -13,10 +13,13 @@ from character_voices import synthesize_voice
 from dsfgdl_ai import AIError, critique_section, design_section, revise_section
 from gd_level import (
     LevelFormatError,
+    ParsedLevel,
     analyze_level,
     apply_decoration_to_level,
     export_level,
     import_level,
+    import_raw_k4,
+    serialize_decoration_plan,
 )
 from session_store import SessionError, list_sessions, load_session, save_session
 
@@ -24,7 +27,7 @@ MAX_BODY = 32 * 1024 * 1024
 LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
 
 
-def _decode_level_payload(payload: dict[str, Any]) -> tuple[bytes, str | None]:
+def _import_level_from_payload(payload: dict[str, Any]) -> ParsedLevel:
     filename = payload.get("filename")
     if filename is not None and not isinstance(filename, str):
         raise LevelFormatError("filename must be a string.")
@@ -33,22 +36,47 @@ def _decode_level_payload(payload: dict[str, Any]) -> tuple[bytes, str | None]:
             raw = base64.b64decode(payload["level_base64"].strip(), validate=True)
         except (binascii.Error, ValueError) as exc:
             raise LevelFormatError("level_base64 is not valid base64.") from exc
-        return raw, filename
+        return import_level(raw, filename=filename)
     if isinstance(payload.get("level_text"), str) and payload["level_text"].strip():
-        return payload["level_text"].encode("utf-8"), filename
-    raise LevelFormatError("Request requires level_base64 or level_text.")
+        return import_level(payload["level_text"].encode("utf-8"), filename=filename)
+    if isinstance(payload.get("k4_string"), str) and payload["k4_string"].strip():
+        level_name = payload.get("level_name") or "Editor Level"
+        if not isinstance(level_name, str):
+            raise LevelFormatError("level_name must be a string.")
+        return import_raw_k4(payload["k4_string"], name=level_name)
+    raise LevelFormatError("Request requires level_base64, level_text, or k4_string.")
 
 
 def handle_level_analyze(payload: dict[str, Any]) -> dict[str, Any]:
-    raw, filename = _decode_level_payload(payload)
-    level = import_level(raw, filename=filename)
+    level = _import_level_from_payload(payload)
     section_width = payload.get("section_width", 900.0)
     return analyze_level(level, section_width=section_width)
 
 
+def handle_decorate_section(payload: dict[str, Any]) -> dict[str, Any]:
+    plan = design_section(payload)
+    used_groups = {
+        int(x) for x in payload.get("used_groups", [])
+        if not isinstance(x, bool)
+    }
+    used_colors = {
+        int(x) for x in payload.get("used_color_channels", [])
+        if not isinstance(x, bool)
+    }
+    serialized = serialize_decoration_plan(
+        plan,
+        used_groups=used_groups,
+        used_colors=used_colors,
+        force_ldm=bool(payload.get("force_ldm", False)),
+    )
+    return {
+        "plan": plan,
+        "serialized": serialized,
+    }
+
+
 def handle_level_export(payload: dict[str, Any]) -> dict[str, Any]:
-    raw, filename = _decode_level_payload(payload)
-    level = import_level(raw, filename=filename)
+    level = _import_level_from_payload(payload)
     plans = payload.get("plans")
     if plans is None and isinstance(payload.get("decoration_plan"), dict):
         plans = [payload["decoration_plan"]]
@@ -102,7 +130,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path == "/health":
-            self._send(200, {"ok": True, "service": "DSFGDL AI backend"})
+            self._send(200, {
+                "ok": True,
+                "service": "DSFGDL AI backend",
+                "version": "0.2",
+            })
         elif self.path == "/api/sessions":
             self._send(200, {"ok": True, "result": {"sessions": list_sessions()}})
         else:
@@ -136,6 +168,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/revise": revise_section,
             "/api/voice": synthesize_voice,
             "/api/level/analyze": handle_level_analyze,
+            "/api/level/decorate-section": handle_decorate_section,
             "/api/level/export": handle_level_export,
             "/api/sessions/save": save_session,
             "/api/sessions/load": lambda p: load_session(p.get("session_id")),
