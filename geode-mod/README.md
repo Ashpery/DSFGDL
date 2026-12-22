@@ -6,7 +6,14 @@ This directory contains the Geometry Dash integration.
 
 - Geode mod project metadata and CMake configuration.
 - An editor hook that adds a DSFGDL button.
-- The button opens a native Geometry Dash alert.
+- The button opens the DSFGDL workspace, including a versioned changelog.
+
+## Changelog maintenance
+
+The in-game changelog is defined by `kChangelog` in `src/main.cpp`, ordered
+newest first. For each new mod version, add its release notes there and update
+the version in `mod.json`. Keep prior entries so players can browse the full
+history in-game.
 
 This is an internal development prototype, not a release. It does not yet
 perform AI decoration, render Critic previews, or modify level objects.
