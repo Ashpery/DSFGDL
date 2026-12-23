@@ -13,15 +13,25 @@ This repository includes a Render-ready Python HTTP service.
 
 The service binds to `0.0.0.0` and reads Render's `PORT` environment variable automatically.
 
-## Configure AI
+## Configure a free AI provider
 
-In the Render service's Environment settings, add these variables:
+The backend uses the OpenAI-compatible Chat Completions API. **AI by TryFlama** documents this compatible endpoint and currently advertises free API access:
 
-- `DSFGDL_AI_BASE_URL`: base URL of an OpenAI-compatible API, without `/chat/completions`.
-- `DSFGDL_AI_API_KEY`: provider API key. Add it only in Render's secret environment settings; never commit it.
-- `DSFGDL_AI_MODEL`: exact model identifier supported by your provider.
+- Base URL: `https://ai.tryflama.com/v1`
+- Example model ID: `deepseek-v4.1-flash-1017` (check the provider's live model catalog before configuring it)
+- API key: create and store it only in the hosting provider's secret environment settings.
 
-The backend intentionally stays in API-free mode until all three values are present.
+TryFlama's terms require users under 18 to use the service only with the supervision and consent of a parent or legal guardian, who accepts the terms on their behalf. Do not create an account or API key unless that requirement is met. Provider availability, model IDs, and free access can change.
+
+In the Render service's Environment settings, the variables are:
+
+- `DSFGDL_AI_BASE_URL=https://ai.tryflama.com/v1`
+- `DSFGDL_AI_API_KEY` = your private provider key (secret; never commit it)
+- `DSFGDL_AI_MODEL=deepseek-v4.1-flash-1017`
+
+The backend intentionally stays in API-free mode until all three values are present. Never put the API key in the Geode mod, client-side code, a public repository, screenshots, or chat messages.
+
+Other providers can be used by changing these three environment variables, provided they implement the OpenAI-compatible `/chat/completions` endpoint and response format.
 
 ## Endpoints
 
