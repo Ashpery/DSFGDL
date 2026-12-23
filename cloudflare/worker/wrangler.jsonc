@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "dsfgdl-ai",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-23",
+  "workers_dev": true,
+  "ai": {
+    "binding": "AI"
+  },
+  "vars": {
+    "AI_MODEL": "@cf/google/gemma-4-26b-a4b-it"
+  },
+  "ratelimits": [
+    {
+      "name": "AI_RATE_LIMITER",
+      "namespace_id": "731204",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ]
+}
