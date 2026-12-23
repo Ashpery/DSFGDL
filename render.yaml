@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: dsfgdl-backend
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m backend
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: DSFGDL_AI_BASE_URL
+        sync: false
+      - key: DSFGDL_AI_API_KEY
+        sync: false
+      - key: DSFGDL_AI_MODEL
+        sync: false
