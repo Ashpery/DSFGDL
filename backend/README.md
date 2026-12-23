@@ -1,48 +1,34 @@
-# DSFGDL Python Backend
+# DSFGDL Render Backend
 
-The initial backend foundation for Decoration Software For GD Levels.
+This repository includes a Render-ready Python HTTP service.
 
-## Current status
+## Deploy
 
-This is an API-free foundation, **not a working AI decorator yet**. It provides:
-- a small HTTP service suitable for later communication with the Geode mod;
-- health and capability endpoints;
-- explicit API-key-free placeholder responses for AI operations;
-- separate modules for Designer, Critic, Ask AI, and provider selection;
-- automated tests using only Python's standard library.
+1. In Render, create a **Web Service** and connect `Ashpery/DSFGDL`.
+2. Select branch `feature/render-backend`.
+3. Leave the Root Directory blank (repository root).
+4. Set Build Command to `pip install -r requirements.txt`.
+5. Set Start Command to `python -m backend`.
+6. Deploy.
 
-No API key is required to run the current tests. No model is contacted and no Geometry Dash level is modified.
+The service binds to `0.0.0.0` and reads Render's `PORT` environment variable automatically.
+
+## Configure AI
+
+In the Render service's Environment settings, add these variables:
+
+- `DSFGDL_AI_BASE_URL`: base URL of an OpenAI-compatible API, without `/chat/completions`.
+- `DSFGDL_AI_API_KEY`: provider API key. Add it only in Render's secret environment settings; never commit it.
+- `DSFGDL_AI_MODEL`: exact model identifier supported by your provider.
+
+The backend intentionally stays in API-free mode until all three values are present.
 
 ## Endpoints
 
-- `GET /health` — service status.
-- `GET /v1/capabilities` — implemented and unavailable capabilities.
-- `POST /v1/ask` — currently returns `501 provider_not_configured`.
+- `GET /health` — service health and whether an AI provider is configured.
+- `GET /v1/capabilities` — implemented versus planned features.
+- `POST /v1/ask` — sends a text-only decoration-planning request to the configured model.
 
-The service binds to `127.0.0.1` by default. It does not expose itself to the local network.
+Example request body: `{"message":"Suggest a modern glow decoration theme for this section."}`
 
-## Run
-
-Requires Python 3.10 or newer.
-
-```bash
-python -m backend
-```
-
-Then open `http://127.0.0.1:8765/health`.
-
-Run tests:
-
-```bash
-python -m unittest discover -s backend/tests -v
-```
-
-## Next stages
-
-1. Choose and integrate a real model provider.
-2. Add structured level-analysis input and validation.
-3. Implement Designer object-generation behind a safe, editable output format.
-4. Implement Critic review using actual rendered previews.
-5. Connect the Geode mod to this service and test on-device.
-
-Do not put API keys in source files, commits, issues, or logs. Provider credentials should eventually be supplied through environment variables or a secure local settings mechanism.
+This backend returns text plans only. It does not yet generate level objects, inspect rendered Critic screenshots, or export `.gmd`/`.gdlvl` files.
