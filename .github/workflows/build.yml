@@ -28,6 +28,35 @@ jobs:
           path: geode-mod
           upload: false
 
+      - name: Verify packaged icon
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import BadZipFile, ZipFile
+
+          build_dir = Path("geode-mod/build-android64")
+          packages = sorted(build_dir.rglob("*.geode"))
+          if not packages:
+              raise SystemExit(f"No Android64 .geode package found under {build_dir}")
+          if len(packages) != 1:
+              candidates = ", ".join(str(package) for package in packages)
+              raise SystemExit(
+                  f"Expected exactly one Android64 .geode package under {build_dir}; "
+                  f"found {len(packages)}: {candidates}"
+              )
+
+          archive = packages[0]
+          try:
+              with ZipFile(archive) as package:
+                  if "logo.png" not in package.namelist():
+                      raise SystemExit(f"Root-level logo.png is missing from {archive}")
+          except BadZipFile as error:
+              raise SystemExit(f"Invalid .geode archive {archive}: {error}")
+
+          print(f"Verified {archive}: contains root-level logo.png")
+          PY
+
       - name: Prepare direct Geode artifact
         shell: bash
         run: |
