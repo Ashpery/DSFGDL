@@ -4,12 +4,17 @@ This directory contains the Geometry Dash integration.
 
 ## Current prototype milestone
 
-- Geode mod project metadata and CMake configuration.
-- An editor hook that adds a DSFGDL button.
-- The button opens a native Geometry Dash alert.
+- The editor hook adds a DSFGDL button and opens the native workspace for the
+  level currently open in the editor.
+- The local pipeline validates serialized level objects, computes bounds,
+  builds 1,000-unit sections, and reports data-integrity warnings.
+- **Save .gdlvl** opens the system save picker and writes a lossless native
+  Geometry Dash level copy to a user-selected location without modifying the
+  open level.
 
-This is an internal development prototype, not a release. It does not yet
-perform AI decoration, render Critic previews, or modify level objects.
+This is an internal development prototype. AI decoration, rendered Critic
+previews, direct file import, `.gmd` export, and generated-object insertion are
+not implemented.
 
 ## Build
 
