@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10121d">
+<meta name="description" content="DSFGDL — AI-powered decoration software for Geometry Dash levels.">
+<title>DSFGDL — Decoration Software For GD Levels</title>
+<style>
+:root{color-scheme:dark;--bg:#0c0e17;--panel:#151827;--panel2:#1b2032;--line:#2b3148;--muted:#a8aec4;--text:#f4f5ff;--accent:#a78bfa;--cyan:#67e8f9}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#29204c 0,transparent 38%),radial-gradient(ellipse at 90% 12%,#123746 0,transparent 32%),var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:inherit}.wrap{width:min(1100px,calc(100% - 36px));margin:auto}
+nav{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff16}
+.brand{font-weight:850;letter-spacing:.12em;font-size:20px}.brand span{color:var(--accent)}nav .links{display:flex;gap:24px;color:var(--muted);font-size:14px}nav a{text-decoration:none}nav a:hover{color:white}
+.hero{padding:92px 0 74px;display:grid;grid-template-columns:1.35fr .65fr;gap:50px;align-items:center}
+.eyebrow{color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+h1{font-size:clamp(42px,7vw,76px);line-height:1.02;letter-spacing:-.055em;margin:18px 0}h1 span{background:linear-gradient(100deg,var(--accent),var(--cyan));background-clip:text;color:transparent}
+.lead{font-size:18px;color:var(--muted);max-width:650px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}.btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 19px;border-radius:12px;text-decoration:none;font-weight:750;border:1px solid var(--line);background:var(--panel2)}.btn.primary{background:linear-gradient(110deg,#8064d9,#397f9d);border:0;color:white}.btn:hover{filter:brightness(1.13)}
+.version-card{padding:24px;border:1px solid #a78bfa55;border-radius:20px;background:linear-gradient(145deg,#201d35dd,#111b29dd);box-shadow:0 20px 80px #0005}
+.version-card small{color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-weight:700}.version{font-size:38px;font-weight:850;margin:8px 0 2px}.status{color:#86efac;font-size:13px}.meta{font-size:13px;color:var(--muted);margin-top:18px}
+section{padding:48px 0}h2{font-size:30px;letter-spacing:-.03em;margin:0 0 12px}.section-lead{color:var(--muted);margin:0 0 25px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.feature{padding:22px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(145deg,var(--panel),#111522)}.feature .ico{font-size:24px}.feature h3{margin:9px 0 5px;font-size:17px}.feature p{margin:0;color:var(--muted);font-size:14px}
+.styles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.style{padding:18px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);font-weight:750}.style small{display:block;color:var(--muted);font-weight:400;margin-top:6px}
+.workflow{padding:22px;border-radius:16px;border:1px solid var(--line);background:#111522}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.step{padding:16px;background:var(--panel);border-radius:12px;color:var(--muted);font-size:14px}.step b{display:block;color:var(--text);margin-bottom:5px}
+footer{border-top:1px solid #ffffff18;margin-top:60px;padding:28px 0 40px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}
+#release-note{color:var(--muted);font-size:13px;margin-top:12px}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding:65px 0 45px;gap:28px}.grid{grid-template-columns:repeat(2,1fr)}.styles{grid-template-columns:repeat(2,1fr)}.steps{grid-template-columns:1fr}nav .links{gap:12px;font-size:12px}}
+@media(max-width:480px){.grid{grid-template-columns:1fr}nav .links a:nth-child(2){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a class="brand" href="/">DSF<span>GDL</span></a><div class="links"><a href="#features">Features</a><a href="#styles">Styles</a><a href="#how">How it works</a><a href="https://github.com/Ashpery/DSFGDL">GitHub ↗</a></div></nav>
+<main>
+<div class="hero">
+<div><div class="eyebrow">Geometry Dash · AI-assisted level decoration</div><h1>Make your levels<br><span>look extraordinary.</span></h1><p class="lead">DSFGDL (Decoration Software For GD Levels) is an AI-powered tool designed to analyze Geometry Dash levels and help create editable, style-aware decorations while keeping the original gameplay safe.</p>
+<div class="actions"><a class="btn primary" id="download" href="https://github.com/Ashpery/DSFGDL/releases">Get DSFGDL <span aria-hidden="true">&nbsp;↗</span></a><a class="btn" href="https://github.com/Ashpery/DSFGDL">View source code</a></div><div id="release-note">Loading latest published release…</div></div>
+<aside class="version-card"><small>Current mod version</small><div class="version" id="mod-version">0.2.1</div><div class="status">● Project website · DSFGDL</div><div class="meta">For Geometry Dash 2.2091<br>Geode 6.1.0 · Android 64-bit target<br><br>Developer: Ashper</div></aside>
+</div>
+<section id="features"><h2>What DSFGDL can do</h2><p class="section-lead">A decoration workflow built around your existing level.</p><div class="grid">
+<article class="feature"><div class="ico">⌕</div><h3>Level analysis</h3><p>Import .gmd or .gdlvl levels and inspect their structure, objects, gameplay and sections.</p></article>
+<article class="feature"><div class="ico">✦</div><h3>AI Designer</h3><p>Generate structured decoration plans intended to become editable Geometry Dash objects.</p></article>
+<article class="feature"><div class="ico">◉</div><h3>AI Critic</h3><p>Review visual previews, identify issues and provide feedback for another design pass.</p></article>
+<article class="feature"><div class="ico">⌘</div><h3>Ask AI</h3><p>Describe the look you want and refine decoration with natural-language instructions.</p></article>
+<article class="feature"><div class="ico">▦</div><h3>Section workflow</h3><p>Work on a level in smaller sections, with progress recovery and decoration controls.</p></article>
+<article class="feature"><div class="ico">⇧</div><h3>Separate export</h3><p>Export a decorated copy in .gmd or .gdlvl format, preserving the original level and gameplay.</p></article>
+</div></section>
+<section id="styles"><h2>Four decoration directions</h2><p class="section-lead">Choose one style or mix several to guide the overall visual direction.</p><div class="styles">
+<div class="style">Modern Glow<small>Clean geometry, lighting and controlled glow.</small></div><div class="style">Extreme Demon<small>Dense structures, intricate blocks and dramatic effects.</small></div><div class="style">Artistic<small>Atmosphere, scenery and creative compositions.</small></div><div class="style">Detailed Tech<small>Futuristic machinery and layered mechanical detail.</small></div>
+</div></section>
+<section id="how"><h2>How the workflow works</h2><p class="section-lead">Designer and Critic work as an iterative loop.</p><div class="workflow"><div class="steps">
+<div class="step"><b>01 · Analyze</b>Import the level and divide it into manageable sections.</div><div class="step"><b>02 · Design</b>Generate decoration plans based on the chosen style and your instructions.</div><div class="step"><b>03 · Review</b>Inspect the preview, refine issues and export a separate decorated copy.</div>
+</div></div></section>
+<section><h2>Open development</h2><p class="section-lead">DSFGDL is an open-source project. Follow development, report issues or inspect the code on GitHub.</p><div class="actions"><a class="btn primary" href="https://github.com/Ashpery/DSFGDL">GitHub repository ↗</a><a class="btn" href="https://github.com/Ashpery/DSFGDL/issues">Report an issue ↗</a><a class="btn" href="https://github.com/Ashpery/DSFGDL/releases">All releases ↗</a></div></section>
+</main>
+<footer><span>© DSFGDL · Decoration Software For GD Levels</span><span>Unofficial Geometry Dash community project. Not affiliated with RobTop Games.</span></footer>
+</div>
+<script>
+(async()=>{
+ const versionEl=document.getElementById('mod-version');
+ const releaseNote=document.getElementById('release-note');
+ const download=document.getElementById('download');
+ try{
+  const [modRes,relRes]=await Promise.all([
+   fetch('https://raw.githubusercontent.com/Ashpery/DSFGDL/feat/render-deployment/geode-mod/mod.json',{cache:'no-store'}),
+   fetch('https://api.github.com/repos/Ashpery/DSFGDL/releases?per_page=1',{cache:'no-store'})
+  ]);
+  if(modRes.ok){const mod=await modRes.json();if(mod.version)versionEl.textContent=mod.version;}
+  if(relRes.ok){const releases=await relRes.json();const rel=releases[0];if(rel){
+   const asset=(rel.assets||[]).find(a=>a.name.endsWith('.geode'));
+   releaseNote.textContent='Latest published release: '+(rel.name||rel.tag_name)+' · '+new Date(rel.published_at||rel.created_at).toLocaleDateString();
+   download.href=asset?asset.browser_download_url:rel.html_url;
+   download.innerHTML=asset?'Download .geode ↗':'View latest release ↗';
+  }else{releaseNote.textContent='No published release yet — check GitHub for development builds.';}
+  }
+ }catch(e){releaseNote.textContent='Release information is temporarily unavailable. Visit GitHub for updates.';}
+})();
+</script>
+</body></html>
