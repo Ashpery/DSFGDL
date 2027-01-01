@@ -17,6 +17,10 @@ from character_voices import synthesize_voice
 from dsfgdl_ai import (
     AIError,
     critique_section,
+    chat_with_designer,
+    critique_decoration_plan,
+    run_designer_critic_cycle,
+    inspect_designer_screenshot,
     design_section,
     get_provider_diagnostics,
     revise_section,
@@ -254,6 +258,10 @@ class Handler(BaseHTTPRequestHandler):
         routes = {
             "/api/design": design_section,
             "/api/critic": critique_section,
+            "/api/designer/chat": chat_with_designer,
+            "/api/critic/plan": critique_decoration_plan,
+            "/api/design/critic-cycle": run_designer_critic_cycle,
+            "/api/designer/inspect-screenshot": inspect_designer_screenshot,
             "/api/revise": revise_section,
             "/api/voice": synthesize_voice,
             "/api/level/analyze": handle_level_analyze,

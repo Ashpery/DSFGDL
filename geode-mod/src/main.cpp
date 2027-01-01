@@ -187,6 +187,7 @@ protected:
     std::vector<int> m_usedGroups;
     std::vector<int> m_usedColorChannels;
     std::map<size_t, matjson::Value> m_sectionPlans;
+    std::vector<matjson::Value> m_chatHistory;
     bool m_backendOnline = false;
     bool m_isBusy = false;
 
@@ -255,12 +256,12 @@ protected:
         actionMenu->setPosition({0.f, 0.f});
         m_mainLayer->addChild(actionMenu);
 
-        const char* labels[] = {"Overview", "Analyze", "Design", "Export"};
-        const float positions[] = {65.f, 155.f, 245.f, 335.f};
-        for (int i = 0; i < 4; ++i) {
+        const char* labels[] = {"Overview", "Analyze", "Ask AI", "Design", "Critic", "Cycle", "Export"};
+        const float positions[] = {28.f, 85.f, 142.f, 200.f, 258.f, 315.f, 372.f};
+        for (int i = 0; i < 7; ++i) {
             auto sprite = ButtonSprite::create(labels[i]);
             if (!sprite) continue;
-            sprite->setScale(0.54f);
+            sprite->setScale(0.36f);
             auto item = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(DSFGDLWorkspace::onAction));
             item->setTag(i);
             item->setPosition({positions[i], 45.f});
@@ -651,6 +652,207 @@ protected:
         );
     }
 
+    void runAskDesigner() {
+        if (m_isBusy) {
+            this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
+            return;
+        }
+        std::string message = m_askInput ? trimCopy(m_askInput->getString()) : "";
+        if (message.empty()) {
+            this->setStatus("Type a question for AI Designer in the input field first.", {255, 200, 120});
+            return;
+        }
+        auto urlRes = normalizeBackendUrl(Mod::get()->getSettingValue<std::string>("backend-url"));
+        if (!urlRes) {
+            this->setStatus(urlRes.unwrapErr(), {255, 140, 140});
+            return;
+        }
+        std::string baseUrl = urlRes.unwrap();
+        std::vector<matjson::Value> history = m_chatHistory;
+        auto body = matjson::makeObject({
+            { "message", message },
+            { "history", history }
+        });
+        m_isBusy = true;
+        this->setStatus("AI Designer is thinking...", {150, 210, 255});
+        m_actionTask.spawn(
+            "DSFGDL Ask Designer",
+            makeBackendRequest()
+                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .bodyJSON(body)
+                .post(baseUrl + "/api/designer/chat"),
+            [this, message](web::WebResponse res) {
+                m_isBusy = false;
+                auto parsed = parseBackendResult(res, "Designer chat");
+                if (!parsed) {
+                    this->setStatus(parsed.unwrapErr(), {255, 140, 140});
+                    return;
+                }
+                auto reply = parsed.unwrap()["reply"].asString().unwrapOr("");
+                if (reply.empty()) {
+                    this->setStatus("Designer returned an empty reply.", {255, 140, 140});
+                    return;
+                }
+                m_chatHistory.push_back(matjson::makeObject({
+                    { "role", "user" }, { "content", message }
+                }));
+                m_chatHistory.push_back(matjson::makeObject({
+                    { "role", "assistant" }, { "content", reply }
+                }));
+                while (m_chatHistory.size() > 12) m_chatHistory.erase(m_chatHistory.begin());
+                this->setStatus("Designer: " + reply, {190, 220, 255});
+            }
+        );
+    }
+
+    void runCriticCurrentSection() {
+        if (m_isBusy) {
+            this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
+            return;
+        }
+        auto it = m_sectionPlans.find(m_currentSection);
+        if (it == m_sectionPlans.end()) {
+            this->setStatus("Designer has not created a plan for this section yet. Click Design first.", {255, 200, 120});
+            return;
+        }
+        auto urlRes = normalizeBackendUrl(Mod::get()->getSettingValue<std::string>("backend-url"));
+        if (!urlRes) {
+            this->setStatus(urlRes.unwrapErr(), {255, 140, 140});
+            return;
+        }
+        std::string baseUrl = urlRes.unwrap();
+        auto style = Mod::get()->getSettingValue<std::string>("default-style");
+        if (style.empty()) style = "Modern Glow";
+        auto body = matjson::makeObject({
+            { "section", m_sections.empty() ? matjson::Value::object() : m_sections[m_currentSection] },
+            { "style_mix", matjson::makeObject({{ style, 100 }}) },
+            { "decoration_plan", it->second }
+        });
+        m_isBusy = true;
+        this->setStatus("AI Critic reviewing the current Designer plan...", {190, 180, 255});
+        m_actionTask.spawn(
+            "DSFGDL Critic Review",
+            makeBackendRequest()
+                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .bodyJSON(body)
+                .post(baseUrl + "/api/critic/plan"),
+            [this, baseUrl](web::WebResponse res) {
+                m_isBusy = false;
+                auto parsed = parseBackendResult(res, baseUrl);
+                if (!parsed) {
+                    this->setStatus(parsed.unwrapErr(), {255, 140, 140});
+                    return;
+                }
+                auto const& result = parsed.unwrap();
+                bool approved = result["approved"].asBool().unwrapOr(false);
+                int score = static_cast<int>(result["score"].asInt().unwrapOr(0));
+                std::string report = fmt::format(
+                    "AI Critic: {}/100 — {}.",
+                    score, approved ? "APPROVED" : "REVISION NEEDED"
+                );
+                if (auto issues = result["issues"].asArray()) {
+                    int count = 0;
+                    for (auto const& issue : issues.unwrap()) {
+                        if (count++ >= 3) break;
+                        auto value = issue.asString().unwrapOr("");
+                        if (!value.empty()) report += "\n• " + value;
+                    }
+                }
+                if (auto fixes = result["revision_instructions"].asArray()) {
+                    int count = 0;
+                    for (auto const& fix : fixes.unwrap()) {
+                        if (count++ >= 2) break;
+                        auto value = fix.asString().unwrapOr("");
+                        if (!value.empty()) report += "\nDesigner feedback: " + value;
+                    }
+                }
+                this->setStatus(report, approved ? ccColor3B{175, 245, 195} : ccColor3B{255, 205, 130});
+            }
+        );
+    }
+
+    void runDesignerCriticCycle() {
+        if (m_isBusy) {
+            this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
+            return;
+        }
+        if (m_sections.empty()) {
+            this->setStatus("Analyze the level before starting the Designer-Critic cycle.", {255, 200, 120});
+            return;
+        }
+        auto urlRes = normalizeBackendUrl(Mod::get()->getSettingValue<std::string>("backend-url"));
+        if (!urlRes) {
+            this->setStatus(urlRes.unwrapErr(), {255, 140, 140});
+            return;
+        }
+        std::string baseUrl = urlRes.unwrap();
+        auto style = Mod::get()->getSettingValue<std::string>("default-style");
+        if (style.empty()) style = "Modern Glow";
+        auto budget = std::clamp<int64_t>(
+            Mod::get()->getSettingValue<int64_t>("object-budget"), 25, 3000
+        );
+        std::string instructions = m_askInput ? trimCopy(m_askInput->getString()) : "";
+        if (instructions.empty()) {
+            instructions = "Decorate this section cleanly while keeping all gameplay clear and readable.";
+        }
+        auto body = matjson::makeObject({
+            { "section", m_sections[m_currentSection] },
+            { "style_mix", matjson::makeObject({{ style, 100 }}) },
+            { "instructions", instructions },
+            { "object_budget", static_cast<int>(budget) },
+            { "detail", "medium" },
+            { "density", "medium" },
+            { "used_groups", matjson::Value::array() },
+            { "used_color_channels", matjson::Value::array() },
+            { "force_ldm", false }
+        });
+        size_t targetSection = m_currentSection;
+        m_isBusy = true;
+        this->setStatus("Designer is creating. Critic will review and request a revision if needed...", {150, 210, 255});
+        m_actionTask.spawn(
+            "DSFGDL Designer Critic Cycle",
+            makeBackendRequest()
+                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .bodyJSON(body)
+                .post(baseUrl + "/api/design/critic-cycle"),
+            [this, baseUrl, targetSection](web::WebResponse res) {
+                m_isBusy = false;
+                auto parsed = parseBackendResult(res, baseUrl);
+                if (!parsed) {
+                    this->setStatus(parsed.unwrapErr(), {255, 140, 140});
+                    return;
+                }
+                auto const& result = parsed.unwrap();
+                if (!result.contains("plan") || !result["plan"].isObject()) {
+                    this->setStatus("Designer-Critic response is missing the decoration plan.", {255, 140, 140});
+                    return;
+                }
+                m_sectionPlans[targetSection] = result["plan"];
+                this->updateSectionHeader();
+                this->saveSessionSnapshot(baseUrl);
+
+                std::string transcript;
+                if (auto lines = result["dialogue"].asArray()) {
+                    for (auto const& line : lines.unwrap()) {
+                        auto speaker = line["speaker"].asString().unwrapOr("AI");
+                        auto message = line["message"].asString().unwrapOr("");
+                        if (message.empty()) continue;
+                        if (!transcript.empty()) transcript += "\n";
+                        transcript += speaker + ": " + message;
+                    }
+                }
+                auto score = result["critique"]["score"].asInt().unwrapOr(0);
+                bool approved = result["critique"]["approved"].asBool().unwrapOr(false);
+                if (transcript.empty()) {
+                    transcript = "Designer and Critic completed the review cycle.";
+                }
+                transcript += fmt::format("\nFinal Critic score: {}/100 — {}. Click Export to save the separate copy.",
+                    score, approved ? "approved" : "not approved");
+                this->setStatus(transcript, approved ? ccColor3B{175, 245, 195} : ccColor3B{255, 205, 130});
+            }
+        );
+    }
+
     void tryRestoreSession(std::string const& baseUrl) {
         auto payload = matjson::makeObject({
             { "session_id", sanitizeFilename(m_levelName) }
@@ -869,9 +1071,18 @@ protected:
                 this->runAnalyze(false);
                 break;
             case 2:
-                this->runDesignCurrentSection();
+                this->runAskDesigner();
                 break;
             case 3:
+                this->runDesignCurrentSection();
+                break;
+            case 4:
+                this->runCriticCurrentSection();
+                break;
+            case 5:
+                this->runDesignerCriticCycle();
+                break;
+            case 6:
                 this->runExport();
                 break;
         }
