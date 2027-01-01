@@ -5,7 +5,7 @@
   },
   "id": "ashper.dsfgdl",
   "name": "DSFGDL",
-  "version": "0.2.1",
+  "version": "0.24.0",
   "developer": "Ashper",
   "description": "DSFGDL is an AI-powered Geometry Dash decoration tool. It analyzes levels, divides them into sections, and automatically creates editable decorations in your chosen style. An AI Critic reviews previews and requests improvements. Exports decorated levels as separate copies, preserving the original gameplay.",
   "settings": {
@@ -56,8 +56,14 @@
     "backend-url": {
       "type": "string",
       "name": "Backend URL",
-      "description": "Base URL of the DSFGDL Python backend (e.g. http://127.0.0.1:8765 or your PC LAN IP).",
+      "description": "Base URL of the DSFGDL Python backend (for example, your hosted Render URL).",
       "default": "http://127.0.0.1:8765"
+    },
+    "backend-access-token": {
+      "type": "string",
+      "name": "Backend Access Token",
+      "description": "Bearer token configured as DSFGDL_ACCESS_TOKEN on the hosted backend. Leave empty for local development.",
+      "default": ""
     },
     "request-timeout": {
       "type": "int",

@@ -7,8 +7,11 @@ import binascii
 import json
 import os
 import re
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from character_voices import synthesize_voice
 from dsfgdl_ai import (
@@ -31,7 +34,9 @@ from gd_level import (
 from session_store import SessionError, list_sessions, load_session, save_session
 
 MAX_BODY = 32 * 1024 * 1024
-LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
+LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127[.]0[.]0[.]1)(:[0-9]+)?$")
+SITE_FILE = Path(__file__).with_name("index.html")
+FEATURE_FILE = Path(__file__).with_name("feature.html")
 
 
 def _import_level_from_payload(payload: dict[str, Any]) -> ParsedLevel:
@@ -128,15 +133,79 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_homepage(self, include_body: bool = True) -> None:
+        try:
+            body = SITE_FILE.read_bytes()
+        except OSError:
+            self._send(503, {"ok": False, "error": "DSFGDL homepage file is unavailable."})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if include_body:
+            self.wfile.write(body)
+
+
+    def _send_feature_page(self, include_body: bool = True) -> None:
+        try:
+            body = FEATURE_FILE.read_bytes()
+        except OSError:
+            self._send(503, {"ok": False, "error": "DSFGDL feature page is unavailable."})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if include_body:
+            self.wfile.write(body)
+
+    def _authorize(self) -> bool:
+        required = os.getenv("DSFGDL_REQUIRE_AUTH", "false").strip().lower() in {"1", "true", "yes"}
+        if not required:
+            return True
+        expected = os.getenv("DSFGDL_ACCESS_TOKEN", "").strip()
+        if not expected:
+            self._send(503, {"ok": False, "error": "Backend access token is not configured."})
+            return False
+        supplied = self.headers.get("Authorization", "")
+        if not hmac.compare_digest(supplied, "Bearer " + expected):
+            self._send(401, {"ok": False, "error": "Unauthorized. Configure the DSFGDL backend access token in the mod settings."})
+            return False
+        return True
+
     def do_OPTIONS(self) -> None:
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", self._cors_origin())
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.end_headers()
 
+    def do_HEAD(self) -> None:
+        request_path = urlsplit(self.path).path
+        if request_path in {"/", "/index.html"}:
+            self._send_homepage(include_body=False)
+        elif request_path == "/feature.html":
+            self._send_feature_page(include_body=False)
+        elif request_path == "/health":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+        else:
+            self.send_response(404)
+            self.end_headers()
+
     def do_GET(self) -> None:
-        if self.path == "/health":
+        request_path = urlsplit(self.path).path
+        if request_path in {"/", "/index.html"}:
+            self._send_homepage()
+        elif request_path == "/feature.html":
+            self._send_feature_page()
+        elif request_path == "/health":
             diag = get_provider_diagnostics()
             self._send(200, {
                 "ok": True,
@@ -149,6 +218,8 @@ class Handler(BaseHTTPRequestHandler):
                     "diagnostics": diag,
                 },
             })
+        elif not self._authorize():
+            return
         elif self.path == "/api/diagnostics":
             self._send(200, {"ok": True, "result": get_provider_diagnostics()})
         elif self.path == "/api/sessions":
@@ -178,6 +249,8 @@ class Handler(BaseHTTPRequestHandler):
         return payload
 
     def do_POST(self) -> None:
+        if not self._authorize():
+            return
         routes = {
             "/api/design": design_section,
             "/api/critic": critique_section,
@@ -213,23 +286,24 @@ class Handler(BaseHTTPRequestHandler):
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     default_host = os.getenv("DSFGDL_HOST", "127.0.0.1")
-    raw_port = os.getenv("DSFGDL_PORT", "8765")
+    # Render supplies PORT at runtime. Keep DSFGDL_PORT as the local override.
+    raw_port = os.getenv("PORT", os.getenv("DSFGDL_PORT", "8765"))
     try:
         default_port = int(raw_port)
     except ValueError as exc:
-        raise ValueError(f"DSFGDL_PORT must be an integer, got {raw_port!r}.") from exc
+        raise ValueError(f"PORT/DSFGDL_PORT must be an integer, got {raw_port!r}.") from exc
 
     parser = argparse.ArgumentParser(description="DSFGDL Python AI & Level Pipeline Backend")
     parser.add_argument(
         "--host",
         default=default_host,
-        help="Interface to bind (default: DSFGDL_HOST or 127.0.0.1; use 0.0.0.0 for LAN).",
+        help="Interface to bind (default: DSFGDL_HOST or 127.0.0.1; use 0.0.0.0 on Render/LAN).",
     )
     parser.add_argument(
         "--port",
         type=int,
         default=default_port,
-        help="TCP port to listen on (default: DSFGDL_PORT or 8765).",
+        help="TCP port to listen on (default: Render PORT, DSFGDL_PORT, or 8765).",
     )
     args = parser.parse_args(argv)
     if not (1 <= args.port <= 65535):
