@@ -187,6 +187,7 @@ protected:
     std::vector<int> m_usedGroups;
     std::vector<int> m_usedColorChannels;
     std::map<size_t, matjson::Value> m_sectionPlans;
+    std::vector<matjson::Value> m_chatHistory;
     bool m_backendOnline = false;
     bool m_isBusy = false;
 
@@ -255,12 +256,12 @@ protected:
         actionMenu->setPosition({0.f, 0.f});
         m_mainLayer->addChild(actionMenu);
 
-        const char* labels[] = {"Overview", "Analyze", "Design", "Critic", "Cycle", "Export"};
-        const float positions[] = {34.f, 100.f, 166.f, 234.f, 300.f, 366.f};
-        for (int i = 0; i < 6; ++i) {
+        const char* labels[] = {"Overview", "Analyze", "Ask AI", "Design", "Critic", "Cycle", "Export"};
+        const float positions[] = {28.f, 85.f, 142.f, 200.f, 258.f, 315.f, 372.f};
+        for (int i = 0; i < 7; ++i) {
             auto sprite = ButtonSprite::create(labels[i]);
             if (!sprite) continue;
-            sprite->setScale(0.43f);
+            sprite->setScale(0.36f);
             auto item = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(DSFGDLWorkspace::onAction));
             item->setTag(i);
             item->setPosition({positions[i], 45.f});
@@ -651,6 +652,59 @@ protected:
         );
     }
 
+    void runAskDesigner() {
+        if (m_isBusy) {
+            this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
+            return;
+        }
+        std::string message = m_askInput ? trimCopy(m_askInput->getString()) : "";
+        if (message.empty()) {
+            this->setStatus("Type a question for AI Designer in the input field first.", {255, 200, 120});
+            return;
+        }
+        auto urlRes = normalizeBackendUrl(Mod::get()->getSettingValue<std::string>("backend-url"));
+        if (!urlRes) {
+            this->setStatus(urlRes.unwrapErr(), {255, 140, 140});
+            return;
+        }
+        std::string baseUrl = urlRes.unwrap();
+        std::vector<matjson::Value> history = m_chatHistory;
+        auto body = matjson::makeObject({
+            { "message", message },
+            { "history", history }
+        });
+        m_isBusy = true;
+        this->setStatus("AI Designer is thinking...", {150, 210, 255});
+        m_actionTask.spawn(
+            "DSFGDL Ask Designer",
+            makeBackendRequest()
+                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .bodyJSON(body)
+                .post(baseUrl + "/api/designer/chat"),
+            [this, message](web::WebResponse res) {
+                m_isBusy = false;
+                auto parsed = parseBackendResult(res, "Designer chat");
+                if (!parsed) {
+                    this->setStatus(parsed.unwrapErr(), {255, 140, 140});
+                    return;
+                }
+                auto reply = parsed.unwrap()["reply"].asString().unwrapOr("");
+                if (reply.empty()) {
+                    this->setStatus("Designer returned an empty reply.", {255, 140, 140});
+                    return;
+                }
+                m_chatHistory.push_back(matjson::makeObject({
+                    { "role", "user" }, { "content", message }
+                }));
+                m_chatHistory.push_back(matjson::makeObject({
+                    { "role", "assistant" }, { "content", reply }
+                }));
+                while (m_chatHistory.size() > 12) m_chatHistory.erase(m_chatHistory.begin());
+                this->setStatus("Designer: " + reply, {190, 220, 255});
+            }
+        );
+    }
+
     void runCriticCurrentSection() {
         if (m_isBusy) {
             this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
@@ -1017,15 +1071,18 @@ protected:
                 this->runAnalyze(false);
                 break;
             case 2:
-                this->runDesignCurrentSection();
+                this->runAskDesigner();
                 break;
             case 3:
-                this->runCriticCurrentSection();
+                this->runDesignCurrentSection();
                 break;
             case 4:
-                this->runDesignerCriticCycle();
+                this->runCriticCurrentSection();
                 break;
             case 5:
+                this->runDesignerCriticCycle();
+                break;
+            case 6:
                 this->runExport();
                 break;
         }
