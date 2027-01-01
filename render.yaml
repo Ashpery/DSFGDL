@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: dsfgdl-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: DSFGDL_HOST
+        value: 0.0.0.0
+      - key: DSFGDL_API_KEY
+        sync: false
+      - key: DSFGDL_API_BASE_URL
+        sync: false
+      - key: DSFGDL_MODEL
+        sync: false
+      - key: DSFGDL_VISION_MODEL
+        sync: false
+      - key: DSFGDL_RESPONSE_FORMAT
+        value: auto
+      - key: DSFGDL_SESSIONS_DIR
+        value: /tmp/dsfgdl_sessions
