@@ -391,6 +391,42 @@ def critique_section(request: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def chat_with_designer(request: dict[str, Any]) -> dict[str, Any]:
+    """Conversational Designer response, separate from generating a decoration plan."""
+    message = request.get("message")
+    if not isinstance(message, str) or not message.strip():
+        raise AIError("Ask AI requires a non-empty message.")
+    if len(message) > 4000:
+        raise AIError("Ask AI message exceeds the 4000 character limit.")
+    history = request.get("history", [])
+    if not isinstance(history, list):
+        raise AIError("Ask AI history must be an array.")
+    messages = [{
+        "role": "system",
+        "content": (
+            "You are DSFGDL AI Designer, a Geometry Dash decoration specialist. "
+            "Talk naturally and concisely with the user about their level, decoration, "
+            "composition, styles, and design decisions. Ask a focused follow-up only when "
+            "needed. Do not claim to have edited, exported, or inspected a screenshot unless "
+            "that action actually occurred. Protect gameplay, hitboxes, routes, and timing. "
+            "Return JSON with one string field named reply."
+        ),
+    }]
+    for item in history[-12:]:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = item.get("content")
+        if role in {"user", "assistant"} and isinstance(content, str) and content.strip():
+            messages.append({"role": role, "content": content[:4000]})
+    messages.append({"role": "user", "content": message.strip()})
+    result = _chat(messages)
+    reply = result.get("reply")
+    if not isinstance(reply, str) or not reply.strip():
+        raise AIError("Designer returned an empty chat reply.")
+    return {"reply": reply[:4000]}
+
+
 def critique_decoration_plan(request: dict[str, Any]) -> dict[str, Any]:
     """Critic reviews a Designer plan without requiring a screenshot."""
     plan = request.get("decoration_plan")
