@@ -42,7 +42,7 @@ def _response_format_mode(override: str | None = None) -> str:
 def get_provider_diagnostics() -> dict[str, Any]:
     """Return non-secret AI provider configuration diagnostics."""
     base = os.getenv("DSFGDL_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
-    key = os.getenv("GEMINI_API_KEY", "").strip()
+    key = (os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("DSFGDL_API_KEY", "").strip())
     model = os.getenv("DSFGDL_MODEL", "gemini-helium").strip() or "gemini-helium"
     vision_model = os.getenv("DSFGDL_VISION_MODEL", "").strip() or model
     try:
@@ -67,7 +67,7 @@ def _config() -> tuple[str, str, str]:
     key = os.getenv("GEMINI_API_KEY", "").strip()
     model = os.getenv("DSFGDL_MODEL", "gemini-helium").strip() or "gemini-helium"
     if not key:
-        raise AIError("GEMINI_API_KEY is not set. Configure a Gemini API key from Google AI Studio.")
+        raise AIError("GEMINI_API_KEY (or legacy DSFGDL_API_KEY) is not set. Configure a Gemini API key from Google AI Studio.")
     return base, key, model
 
 
