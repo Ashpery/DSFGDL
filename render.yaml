@@ -12,18 +12,18 @@ services:
         value: 3.11.11
       - key: DSFGDL_HOST
         value: 0.0.0.0
-      - key: DSFGDL_API_KEY
+      - key: GEMINI_API_KEY
         sync: false
       - key: DSFGDL_ACCESS_TOKEN
         sync: false
       - key: DSFGDL_REQUIRE_AUTH
         value: "true"
       - key: DSFGDL_API_BASE_URL
-        sync: false
+        value: https://generativelanguage.googleapis.com/v1beta/openai
       - key: DSFGDL_MODEL
-        sync: false
+        value: gemini-helium
       - key: DSFGDL_VISION_MODEL
-        sync: false
+        value: gemini-helium
       - key: DSFGDL_RESPONSE_FORMAT
         value: auto
       - key: DSFGDL_SESSIONS_DIR
