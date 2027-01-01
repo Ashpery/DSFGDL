@@ -11,6 +11,7 @@ import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from character_voices import synthesize_voice
 from dsfgdl_ai import (
@@ -35,6 +36,7 @@ from session_store import SessionError, list_sessions, load_session, save_sessio
 MAX_BODY = 32 * 1024 * 1024
 LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127[.]0[.]0[.]1)(:[0-9]+)?$")
 SITE_FILE = Path(__file__).with_name("index.html")
+FEATURE_FILE = Path(__file__).with_name("feature.html")
 
 
 def _import_level_from_payload(payload: dict[str, Any]) -> ParsedLevel:
@@ -146,6 +148,22 @@ class Handler(BaseHTTPRequestHandler):
         if include_body:
             self.wfile.write(body)
 
+
+    def _send_feature_page(self, include_body: bool = True) -> None:
+        try:
+            body = FEATURE_FILE.read_bytes()
+        except OSError:
+            self._send(503, {"ok": False, "error": "DSFGDL feature page is unavailable."})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if include_body:
+            self.wfile.write(body)
+
     def _authorize(self) -> bool:
         required = os.getenv("DSFGDL_REQUIRE_AUTH", "false").strip().lower() in {"1", "true", "yes"}
         if not required:
@@ -168,9 +186,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_HEAD(self) -> None:
-        if self.path in {"/", "/index.html"}:
+        request_path = urlsplit(self.path).path
+        if request_path in {"/", "/index.html"}:
             self._send_homepage(include_body=False)
-        elif self.path == "/health":
+        elif request_path == "/feature.html":
+            self._send_feature_page(include_body=False)
+        elif request_path == "/health":
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.end_headers()
@@ -179,9 +200,12 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_GET(self) -> None:
-        if self.path in {"/", "/index.html"}:
+        request_path = urlsplit(self.path).path
+        if request_path in {"/", "/index.html"}:
             self._send_homepage()
-        elif self.path == "/health":
+        elif request_path == "/feature.html":
+            self._send_feature_page()
+        elif request_path == "/health":
             diag = get_provider_diagnostics()
             self._send(200, {
                 "ok": True,
