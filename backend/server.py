@@ -33,7 +33,7 @@ from gd_level import (
 from session_store import SessionError, list_sessions, load_session, save_session
 
 MAX_BODY = 32 * 1024 * 1024
-LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\\d+)?$")
+LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127[.]0[.]0[.]1)(:[0-9]+)?$")
 SITE_FILE = Path(__file__).with_name("index.html")
 
 
