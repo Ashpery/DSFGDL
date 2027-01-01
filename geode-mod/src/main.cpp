@@ -784,10 +784,9 @@ protected:
             this->setStatus("Screenshot was saved but could not be read from the game folder.", {255, 140, 140});
             return;
         }
-        std::string png(
-            std::istreambuf_iterator<char>(screenshotFile),
-            std::istreambuf_iterator<char>()
-        );
+        const std::istreambuf_iterator<char> pngBegin(screenshotFile);
+        const std::istreambuf_iterator<char> pngEnd{};
+        std::string png(pngBegin, pngEnd);
         if (png.empty() || png.size() > 8 * 1024 * 1024) {
             m_isBusy = false;
             this->setStatus(
