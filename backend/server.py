@@ -253,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         routes = {
             "/api/design": design_section,
-            "/api/critic": critique_section,
+            "/api/critic": critique_section,\n            "/api/designer/inspect-screenshot": inspect_designer_screenshot,
             "/api/revise": revise_section,
             "/api/voice": synthesize_voice,
             "/api/level/analyze": handle_level_analyze,
