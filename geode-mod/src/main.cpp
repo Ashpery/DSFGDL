@@ -191,6 +191,7 @@ Result<matjson::Value> parseBackendResult(web::WebResponse const& res, std::stri
 } // namespace
 
 class DSFGDLWorkspace final : public Popup {
+    inline static DSFGDLWorkspace* s_instance = nullptr;
 protected:
     EditorUI* m_editorUI = nullptr;
     CCLabelBMFont* m_connectionLabel = nullptr;
@@ -1235,6 +1236,30 @@ protected:
     }
 
 public:
+    void onClose(CCObject* sender) override {
+        // Keep the popup and its TaskHolders alive while an action is running.
+        if (m_isBusy) {
+            this->setStatus("Request continues in the background. Reopen DSFGDL to see the result.", {150, 210, 255});
+            this->setVisible(false);
+            return;
+        }
+        if (s_instance == this) s_instance = nullptr;
+        Popup::onClose(sender);
+    }
+
+    static DSFGDLWorkspace* open(EditorUI* editorUI) {
+        if (s_instance && s_instance->m_editorUI == editorUI) {
+            s_instance->setVisible(true);
+            return s_instance;
+        }
+        auto ret = create(editorUI);
+        if (ret) {
+            s_instance = ret;
+            ret->show();
+        }
+        return ret;
+    }
+
     static DSFGDLWorkspace* create(EditorUI* editorUI) {
         auto ret = new DSFGDLWorkspace();
         if (ret->init(editorUI)) {
@@ -1291,8 +1316,6 @@ class $modify(DSFGDL_EditorUI, EditorUI) {
     }
 
     void onDSFGDLButton(CCObject*) {
-        if (auto popup = DSFGDLWorkspace::create(this)) {
-            popup->show();
-        }
+        DSFGDLWorkspace::open(this);
     }
 };
