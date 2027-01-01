@@ -35,7 +35,7 @@ def save_session(payload: dict[str, Any], *, base_dir: str | Path | None = None)
     if not isinstance(payload, dict):
         raise SessionError("Session payload must be a JSON object.")
     session_id = _validate_session_id(payload.get("session_id"))
-    data = {
+    data: dict[str, Any] = {
         "session_id": session_id,
         "level_name": str(payload.get("level_name", "Untitled"))[:120],
         "source_format": str(payload.get("source_format", "gdlvl"))[:16],
@@ -43,6 +43,16 @@ def save_session(payload: dict[str, Any], *, base_dir: str | Path | None = None)
         "sections": payload.get("sections", {}),
         "updated_at": int(time.time()),
     }
+    if isinstance(payload.get("current_section"), int) and not isinstance(payload["current_section"], bool):
+        data["current_section"] = max(0, payload["current_section"])
+    if isinstance(payload.get("used_groups"), list):
+        data["used_groups"] = sorted({
+            int(x) for x in payload["used_groups"] if isinstance(x, int) and not isinstance(x, bool)
+        })
+    if isinstance(payload.get("used_color_channels"), list):
+        data["used_color_channels"] = sorted({
+            int(x) for x in payload["used_color_channels"] if isinstance(x, int) and not isinstance(x, bool)
+        })
     target = _sessions_dir(base_dir) / f"{session_id}.json"
     tmp = target.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")

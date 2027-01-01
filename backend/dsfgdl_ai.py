@@ -19,6 +19,7 @@ from style_profiles import describe_style_mix, normalize_style_mix
 
 ALLOWED_OBJECT_TYPES = {"block", "spike", "slope", "decoration", "glow", "saw", "text", "line"}
 ALLOWED_LEVELS = {"low", "medium", "high"}
+ALLOWED_RESPONSE_FORMATS = {"json_object", "auto", "none", "off"}
 MAX_OBJECTS = 3000
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
@@ -27,10 +28,43 @@ class AIError(RuntimeError):
     pass
 
 
+def _response_format_mode(override: str | None = None) -> str:
+    raw = (override if override is not None else os.getenv("DSFGDL_RESPONSE_FORMAT", "json_object")).strip().lower()
+    if not raw:
+        return "json_object"
+    if raw not in ALLOWED_RESPONSE_FORMATS:
+        raise AIError(
+            "DSFGDL_RESPONSE_FORMAT must be one of: json_object, auto, none, off."
+        )
+    return raw
+
+
+def get_provider_diagnostics() -> dict[str, Any]:
+    """Return non-secret AI provider configuration diagnostics."""
+    base = os.getenv("DSFGDL_API_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    key = os.getenv("DSFGDL_API_KEY", "").strip()
+    model = os.getenv("DSFGDL_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+    vision_model = os.getenv("DSFGDL_VISION_MODEL", "").strip() or model
+    try:
+        resp_fmt = _response_format_mode()
+        resp_fmt_valid = True
+    except AIError:
+        resp_fmt = os.getenv("DSFGDL_RESPONSE_FORMAT", "").strip()
+        resp_fmt_valid = False
+    return {
+        "api_key_configured": bool(key),
+        "api_base_url": base,
+        "model": model,
+        "vision_model": vision_model,
+        "response_format": resp_fmt,
+        "response_format_valid": resp_fmt_valid,
+    }
+
+
 def _config() -> tuple[str, str, str]:
     base = os.getenv("DSFGDL_API_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    key = os.getenv("DSFGDL_API_KEY", "")
-    model = os.getenv("DSFGDL_MODEL", "gpt-4o-mini")
+    key = os.getenv("DSFGDL_API_KEY", "").strip()
+    model = os.getenv("DSFGDL_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
     if not key:
         raise AIError("DSFGDL_API_KEY is not set. Configure an API key for an OpenAI-compatible provider.")
     return base, key, model
@@ -41,7 +75,13 @@ def _strip_json_fences(content: str) -> str:
     if stripped.startswith("```"):
         stripped = re.sub(r"^```(?:json)?\s*\n?", "", stripped, flags=re.IGNORECASE)
         stripped = re.sub(r"\n?```\s*$", "", stripped)
-    return stripped.strip()
+        return stripped.strip()
+    if not stripped.startswith("{") and "{" in stripped and "}" in stripped:
+        start = stripped.find("{")
+        end = stripped.rfind("}")
+        if end > start:
+            return stripped[start : end + 1].strip()
+    return stripped
 
 
 def _parse_finite_float(value: Any, field: str, index: int) -> float:
@@ -56,28 +96,59 @@ def _parse_finite_float(value: Any, field: str, index: int) -> float:
     return num
 
 
-def _chat(messages: list[dict[str, Any]], *, model: str | None = None) -> dict[str, Any]:
-    base, key, default_model = _config()
-    payload = {
-        "model": model or default_model,
-        "messages": messages,
-        "temperature": 0.35,
-        "response_format": {"type": "json_object"},
-    }
+def _send_chat_request(
+    base: str,
+    key: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
     req = urllib.request.Request(
         base + "/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
         method="POST",
     )
+    with urllib.request.urlopen(req, timeout=120) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def _chat(
+    messages: list[dict[str, Any]],
+    *,
+    model: str | None = None,
+    response_format: str | None = None,
+) -> dict[str, Any]:
+    base, key, default_model = _config()
+    mode = _response_format_mode(response_format)
+    payload: dict[str, Any] = {
+        "model": model or default_model,
+        "messages": messages,
+        "temperature": 0.35,
+    }
+    if mode in {"json_object", "auto"}:
+        payload["response_format"] = {"type": "json_object"}
+
     try:
-        with urllib.request.urlopen(req, timeout=120) as response:
-            data = json.loads(response.read().decode("utf-8"))
+        data = _send_chat_request(base, key, payload)
     except urllib.error.HTTPError as exc:
         detail = exc.read(2000).decode("utf-8", "replace")
-        raise AIError(f"AI provider returned HTTP {exc.code}: {detail}") from exc
+        if (
+            mode == "auto"
+            and exc.code == 400
+            and ("response_format" in detail.lower() or "json_object" in detail.lower())
+        ):
+            payload.pop("response_format", None)
+            try:
+                data = _send_chat_request(base, key, payload)
+            except urllib.error.HTTPError as retry_exc:
+                retry_detail = retry_exc.read(2000).decode("utf-8", "replace")
+                raise AIError(f"AI provider returned HTTP {retry_exc.code}: {retry_detail}") from retry_exc
+            except (urllib.error.URLError, TimeoutError) as retry_exc:
+                raise AIError(f"Could not reach AI provider: {retry_exc}") from retry_exc
+        else:
+            raise AIError(f"AI provider returned HTTP {exc.code}: {detail}") from exc
     except (urllib.error.URLError, TimeoutError) as exc:
         raise AIError(f"Could not reach AI provider: {exc}") from exc
+
     try:
         content = data["choices"][0]["message"]["content"]
         if not isinstance(content, str):

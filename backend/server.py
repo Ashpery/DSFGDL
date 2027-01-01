@@ -1,6 +1,7 @@
 """Local HTTP API for the DSFGDL AI pipeline (Python standard library only)."""
 from __future__ import annotations
 
+import argparse
 import base64
 import binascii
 import json
@@ -10,7 +11,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from character_voices import synthesize_voice
-from dsfgdl_ai import AIError, critique_section, design_section, revise_section
+from dsfgdl_ai import (
+    AIError,
+    critique_section,
+    design_section,
+    get_provider_diagnostics,
+    revise_section,
+)
 from gd_level import (
     LevelFormatError,
     ParsedLevel,
@@ -130,11 +137,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path == "/health":
+            diag = get_provider_diagnostics()
             self._send(200, {
                 "ok": True,
                 "service": "DSFGDL AI backend",
                 "version": "0.2",
+                "diagnostics": diag,
+                "result": {
+                    "service": "DSFGDL AI backend",
+                    "version": "0.2",
+                    "diagnostics": diag,
+                },
             })
+        elif self.path == "/api/diagnostics":
+            self._send(200, {"ok": True, "result": get_provider_diagnostics()})
         elif self.path == "/api/sessions":
             self._send(200, {"ok": True, "result": {"sessions": list_sessions()}})
         else:
@@ -195,8 +211,37 @@ class Handler(BaseHTTPRequestHandler):
             self._send(500, {"ok": False, "error": "Internal backend error"})
 
 
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    default_host = os.getenv("DSFGDL_HOST", "127.0.0.1")
+    raw_port = os.getenv("DSFGDL_PORT", "8765")
+    try:
+        default_port = int(raw_port)
+    except ValueError as exc:
+        raise ValueError(f"DSFGDL_PORT must be an integer, got {raw_port!r}.") from exc
+
+    parser = argparse.ArgumentParser(description="DSFGDL Python AI & Level Pipeline Backend")
+    parser.add_argument(
+        "--host",
+        default=default_host,
+        help="Interface to bind (default: DSFGDL_HOST or 127.0.0.1; use 0.0.0.0 for LAN).",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=default_port,
+        help="TCP port to listen on (default: DSFGDL_PORT or 8765).",
+    )
+    args = parser.parse_args(argv)
+    if not (1 <= args.port <= 65535):
+        parser.error("--port must be between 1 and 65535")
+    return args
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    print(f"DSFGDL backend listening on http://{args.host}:{args.port}")
+    ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
+
+
 if __name__ == "__main__":
-    host = os.getenv("DSFGDL_HOST", "127.0.0.1")
-    port = int(os.getenv("DSFGDL_PORT", "8765"))
-    print(f"DSFGDL backend listening on http://{host}:{port}")
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    main()

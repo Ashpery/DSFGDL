@@ -376,16 +376,36 @@ protected:
                     }
                     return;
                 }
-                auto ver = parsed.unwrap()["version"].asString().unwrapOr("ok");
-                this->setConnectionStatus(true, fmt::format("Backend: Connected ({})", ver));
+                auto const& resVal = parsed.unwrap();
+                auto ver = resVal["version"].asString().unwrapOr("ok");
+                bool keyReady = true;
+                if (resVal.contains("diagnostics") && resVal["diagnostics"].isObject()) {
+                    keyReady = resVal["diagnostics"]["api_key_configured"].asBool().unwrapOr(true);
+                }
+                this->setConnectionStatus(
+                    true,
+                    keyReady
+                        ? fmt::format("Backend: Connected ({})", ver)
+                        : fmt::format("Backend: Connected ({}, no API key)", ver)
+                );
                 if (showInStatus) {
-                    this->setStatus(
-                        fmt::format(
-                            "Connected to {}. Click Analyze to split the level into sections, then enter Ask AI instructions and click Design.",
-                            baseUrl
-                        ),
-                        {175, 245, 195}
-                    );
+                    if (!keyReady) {
+                        this->setStatus(
+                            fmt::format(
+                                "Connected to {}, but DSFGDL_API_KEY is not set on the backend. Analyze/Export work; set DSFGDL_API_KEY to run AI Design.",
+                                baseUrl
+                            ),
+                            {255, 220, 130}
+                        );
+                    } else {
+                        this->setStatus(
+                            fmt::format(
+                                "Connected to {}. Click Analyze to split the level into sections, then enter Ask AI instructions and click Design.",
+                                baseUrl
+                            ),
+                            {175, 245, 195}
+                        );
+                    }
                 }
             }
         );
@@ -477,9 +497,42 @@ protected:
                         ),
                         {175, 245, 195}
                     );
+                    this->tryRestoreSession(baseUrl);
                 }
             }
         );
+    }
+
+    static void mergeUniqueInt(std::vector<int>& vec, int val) {
+        if (val <= 0) return;
+        if (std::find(vec.begin(), vec.end(), val) == vec.end()) {
+            vec.push_back(val);
+        }
+    }
+
+    void mergeSerializedIds(matjson::Value const& serialized) {
+        if (!serialized.isObject()) return;
+        if (serialized.contains("master_group")) {
+            if (auto g = serialized["master_group"].asInt()) {
+                mergeUniqueInt(m_usedGroups, static_cast<int>(g.unwrap()));
+            }
+        }
+        if (serialized.contains("named_groups") && serialized["named_groups"].isObject()) {
+            for (auto const& [_, v] : serialized["named_groups"]) {
+                if (auto g = v.asInt()) {
+                    mergeUniqueInt(m_usedGroups, static_cast<int>(g.unwrap()));
+                }
+            }
+        }
+        if (serialized.contains("allocated_color_channels")) {
+            if (auto arr = serialized["allocated_color_channels"].asArray()) {
+                for (auto const& v : arr.unwrap()) {
+                    if (auto c = v.asInt()) {
+                        mergeUniqueInt(m_usedColorChannels, static_cast<int>(c.unwrap()));
+                    }
+                }
+            }
+        }
     }
 
     void runDesignCurrentSection() {
@@ -554,7 +607,11 @@ protected:
                 }
                 auto const& plan = result["plan"];
                 m_sectionPlans[targetSection] = plan;
+                if (result.contains("serialized")) {
+                    this->mergeSerializedIds(result["serialized"]);
+                }
                 this->updateSectionHeader();
+                this->saveSessionSnapshot(baseUrl);
 
                 size_t objCount = 0;
                 if (auto arr = plan["objects"].asArray()) {
@@ -562,10 +619,68 @@ protected:
                 }
                 auto notes = plan["notes"].asString().unwrapOr("Decoration generated.");
                 this->setStatus(
-                    fmt::format("Section {} designed ({} GD objects). {} Click Export to save copy.",
+                    fmt::format("Section {} designed ({} GD objects, checkpoint saved). {} Click Export to save copy.",
                         targetSection + 1, objCount, notes),
                     {175, 245, 195}
                 );
+            }
+        );
+    }
+
+    void tryRestoreSession(std::string const& baseUrl) {
+        auto payload = matjson::makeObject({
+            { "session_id", sanitizeFilename(m_levelName) }
+        });
+        m_sessionTask.spawn(
+            "DSFGDL Restore Session",
+            web::WebRequest{}
+                .timeout(asp::Duration::fromSecs(10))
+                .bodyJSON(payload)
+                .post(baseUrl + "/api/sessions/load"),
+            [this](web::WebResponse res) {
+                if (!res.ok()) return;
+                auto jsonRes = res.json();
+                if (!jsonRes) return;
+                auto const& root = jsonRes.unwrap();
+                if (!root["ok"].asBool().unwrapOr(false) || !root.contains("result")) return;
+                auto const& sess = root["result"];
+                if (!sess.contains("sections") || !sess["sections"].isObject()) return;
+
+                size_t restoredCount = 0;
+                for (size_t i = 0; i < m_sections.size(); ++i) {
+                    auto key = fmt::format("section-{:02d}", i + 1);
+                    if (sess["sections"].contains(key) && sess["sections"][key].isObject()) {
+                        m_sectionPlans[i] = sess["sections"][key];
+                        ++restoredCount;
+                    }
+                }
+                if (sess.contains("used_groups")) {
+                    if (auto gArr = sess["used_groups"].asArray()) {
+                        for (auto const& v : gArr.unwrap()) {
+                            if (auto g = v.asInt()) mergeUniqueInt(m_usedGroups, static_cast<int>(g.unwrap()));
+                        }
+                    }
+                }
+                if (sess.contains("used_color_channels")) {
+                    if (auto cArr = sess["used_color_channels"].asArray()) {
+                        for (auto const& v : cArr.unwrap()) {
+                            if (auto c = v.asInt()) mergeUniqueInt(m_usedColorChannels, static_cast<int>(c.unwrap()));
+                        }
+                    }
+                }
+                if (restoredCount > 0) {
+                    this->updateSectionHeader();
+                    this->setStatus(
+                        fmt::format(
+                            "Analyzed '{}' ({} objects, {} sections). Restored {} decorated section(s) from checkpoint.",
+                            m_levelName,
+                            m_levelObjectCount,
+                            m_sections.size(),
+                            restoredCount
+                        ),
+                        {175, 245, 195}
+                    );
+                }
             }
         );
     }
@@ -577,11 +692,23 @@ protected:
         }
         auto style = Mod::get()->getSettingValue<std::string>("default-style");
         if (style.empty()) style = "Modern Glow";
+
+        std::vector<matjson::Value> groupsArr;
+        groupsArr.reserve(m_usedGroups.size());
+        for (int g : m_usedGroups) groupsArr.push_back(g);
+
+        std::vector<matjson::Value> colorsArr;
+        colorsArr.reserve(m_usedColorChannels.size());
+        for (int c : m_usedColorChannels) colorsArr.push_back(c);
+
         auto payload = matjson::makeObject({
             { "session_id", sanitizeFilename(m_levelName) },
             { "level_name", m_levelName },
             { "source_format", "gmd" },
             { "style_mix", matjson::makeObject({{ style, 100 }}) },
+            { "current_section", static_cast<int>(m_currentSection) },
+            { "used_groups", groupsArr },
+            { "used_color_channels", colorsArr },
             { "sections", secObj }
         });
         m_sessionTask.spawn(

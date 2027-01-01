@@ -22,7 +22,7 @@ from gd_level import (
     parse_gd_object,
     serialize_decoration_plan,
 )
-from server import Handler
+from server import Handler, parse_args
 from session_store import SessionError, list_sessions, load_session, save_session
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -401,6 +401,80 @@ class BackendHTTPServerTests(unittest.TestCase):
                 )
                 self.assertEqual(status, 400)
                 self.assertFalse(bad_export["ok"])
+            finally:
+                server.shutdown()
+                server.server_close()
+                if prev_dir is None:
+                    os.environ.pop("DSFGDL_SESSIONS_DIR", None)
+                else:
+                    os.environ["DSFGDL_SESSIONS_DIR"] = prev_dir
+
+    def test_cli_args_diagnostics_and_multi_section_id_tracking(self):
+        args = parse_args(["--host", "0.0.0.0", "--port", "9123"])
+        self.assertEqual(args.host, "0.0.0.0")
+        self.assertEqual(args.port, 9123)
+        with self.assertRaises(SystemExit):
+            parse_args(["--port", "70000"])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            prev_dir = os.environ.get("DSFGDL_SESSIONS_DIR")
+            os.environ["DSFGDL_SESSIONS_DIR"] = tmpdir
+            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            port = server.server_address[1]
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                with urllib.request.urlopen(base + "/health", timeout=5) as resp:
+                    health = json.loads(resp.read().decode("utf-8"))
+                    self.assertIn("diagnostics", health["result"])
+                    self.assertIn("api_key_configured", health["result"]["diagnostics"])
+
+                with urllib.request.urlopen(base + "/api/diagnostics", timeout=5) as resp:
+                    diag = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(diag["ok"])
+                    self.assertIn("model", diag["result"])
+
+                # Multi-section decoration ID tracking: section 2 receives section 1's allocated IDs
+                used_groups = [1, 2]
+                used_colors = [1, 2, 1000]
+                plan1 = {"objects": [{"type": "glow", "x": 100, "y": 50, "color": "#112233", "group": "s1"}]}
+                plan2 = {"objects": [{"type": "glow", "x": 1000, "y": 50, "color": "#445566", "group": "s2"}]}
+
+                with patch("dsfgdl_ai._chat", return_value=plan1):
+                    status, s1 = _post_json(base + "/api/level/decorate-section", {
+                        "section": {"id": "section-01"},
+                        "used_groups": used_groups,
+                        "used_color_channels": used_colors,
+                    })
+                self.assertEqual(status, 200)
+                ser1 = s1["result"]["serialized"]
+                used_groups = sorted(set(used_groups) | {ser1["master_group"], *ser1["named_groups"].values()})
+                used_colors = sorted(set(used_colors) | set(ser1["allocated_color_channels"]))
+
+                with patch("dsfgdl_ai._chat", return_value=plan2):
+                    status, s2 = _post_json(base + "/api/level/decorate-section", {
+                        "section": {"id": "section-02"},
+                        "used_groups": used_groups,
+                        "used_color_channels": used_colors,
+                    })
+                self.assertEqual(status, 200)
+                ser2 = s2["result"]["serialized"]
+                self.assertNotEqual(ser1["master_group"], ser2["master_group"])
+                self.assertTrue(set(ser1["allocated_color_channels"]).isdisjoint(ser2["allocated_color_channels"]))
+
+                # Session checkpoint preserves current_section and tracked IDs
+                status, saved = _post_json(base + "/api/sessions/save", {
+                    "session_id": "checkpoint_test",
+                    "level_name": "Checkpoint Level",
+                    "current_section": 1,
+                    "used_groups": used_groups,
+                    "used_color_channels": used_colors,
+                    "sections": {"section-01": s1["result"]["plan"]},
+                })
+                self.assertEqual(status, 200)
+                self.assertEqual(saved["result"]["current_section"], 1)
+                self.assertEqual(saved["result"]["used_groups"], used_groups)
             finally:
                 server.shutdown()
                 server.server_close()

@@ -10,6 +10,7 @@ Set these environment variables:
 - `DSFGDL_API_BASE_URL` — API base URL (defaults to `https://api.openai.com/v1`).
 - `DSFGDL_MODEL` — text/Designer model (defaults to `gpt-4o-mini`).
 - `DSFGDL_VISION_MODEL` — optional vision model for the Critic (defaults to the Designer model).
+- `DSFGDL_RESPONSE_FORMAT` — JSON response mode (`json_object` default, `auto` to retry without `response_format` if unsupported, or `off`/`none`).
 
 Keep the API key on the backend. Never place it in the Geode mod or commit it to Git.
 
@@ -18,14 +19,15 @@ Keep the API key on the backend. Never place it in the Geode mod or commit it to
 From this directory:
 
 ```sh
-python server.py
+python server.py --host 127.0.0.1 --port 8765
 ```
 
-The server binds to `127.0.0.1:8765` by default.
+Use `--host 0.0.0.0` (or `DSFGDL_HOST` / `DSFGDL_PORT`) when connecting from an Android device on the same LAN.
 
 ## API
 
-- `GET /health` — backend health.
+- `GET /health` — backend health and non-secret provider diagnostics.
+- `GET /api/diagnostics` — provider configuration diagnostics (`api_key_configured`, `api_base_url`, `model`, `vision_model`, `response_format`).
 - `POST /api/design` — create a section decoration plan (supports `detail`, `density`, `object_budget`, and `style_mix`).
 - `POST /api/critic` — critique a rendered screenshot and decoration data.
 - `POST /api/revise` — regenerate a plan using Critic issues and revision instructions.
