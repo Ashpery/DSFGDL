@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import dsfgdl_ai
-from dsfgdl_ai import (AIError, inspect_designer_screenshot, critique_decoration_plan, run_designer_critic_cycle)
+from dsfgdl_ai import (AIError, inspect_designer_screenshot, critique_decoration_plan, run_designer_critic_cycle, chat_with_designer)
 
 
 class DesignerScreenshotInspectionTests(unittest.TestCase):
@@ -99,6 +99,31 @@ class DesignerCriticCycleTests(unittest.TestCase):
         self.assertEqual(result["plan"]["notes"], "Added restrained accents after Critic feedback.")
         self.assertEqual([line["speaker"] for line in result["dialogue"]],
                          ["Designer", "Critic", "Designer", "Critic"])
+
+
+
+
+class DesignerChatTests(unittest.TestCase):
+    def test_chat_keeps_recent_dialogue_and_returns_reply(self):
+        captured = {}
+        def fake_chat(messages):
+            captured["messages"] = messages
+            return {"reply": "Use a restrained outline and keep the gameplay readable."}
+        with patch.object(dsfgdl_ai, "_chat", side_effect=fake_chat):
+            result = chat_with_designer({
+                "message": "How should I decorate this block?",
+                "history": [
+                    {"role": "user", "content": "I want Modern Glow."},
+                    {"role": "assistant", "content": "We can keep the glow restrained."},
+                ],
+            })
+        self.assertIn("restrained outline", result["reply"])
+        self.assertEqual(captured["messages"][-2]["role"], "assistant")
+        self.assertEqual(captured["messages"][-1]["role"], "user")
+
+    def test_chat_rejects_empty_message(self):
+        with self.assertRaisesRegex(AIError, "non-empty message"):
+            chat_with_designer({"message": "  "})
 
 
 
