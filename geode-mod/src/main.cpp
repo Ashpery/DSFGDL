@@ -29,6 +29,15 @@ std::string trimCopy(std::string_view sv) {
     return std::string(sv.substr(start, end - start));
 }
 
+web::WebRequest makeBackendRequest() {
+    web::WebRequest request;
+    auto token = Mod::get()->getSettingValue<std::string>("backend-access-token");
+    if (!token.empty()) {
+        request.header("Authorization", "Bearer " + token);
+    }
+    return request;
+}
+
 Result<std::string> normalizeBackendUrl(std::string raw) {
     std::string url = trimCopy(raw);
     while (!url.empty() && url.back() == '/') {
@@ -364,7 +373,7 @@ protected:
         std::string baseUrl = urlRes.unwrap();
         m_healthTask.spawn(
             "DSFGDL Health Check",
-            web::WebRequest{}
+            makeBackendRequest()
                 .timeout(asp::Duration::fromSecs(std::min<int64_t>(10, this->requestTimeoutSeconds())))
                 .get(baseUrl + "/health"),
             [this, baseUrl, showInStatus](web::WebResponse res) {
@@ -440,7 +449,7 @@ protected:
 
         m_actionTask.spawn(
             "DSFGDL Analyze Level",
-            web::WebRequest{}
+            makeBackendRequest()
                 .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/level/analyze"),
@@ -589,7 +598,7 @@ protected:
 
         m_actionTask.spawn(
             "DSFGDL Design Section",
-            web::WebRequest{}
+            makeBackendRequest()
                 .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/level/decorate-section"),
@@ -633,7 +642,7 @@ protected:
         });
         m_sessionTask.spawn(
             "DSFGDL Restore Session",
-            web::WebRequest{}
+            makeBackendRequest()
                 .timeout(asp::Duration::fromSecs(10))
                 .bodyJSON(payload)
                 .post(baseUrl + "/api/sessions/load"),
@@ -713,7 +722,7 @@ protected:
         });
         m_sessionTask.spawn(
             "DSFGDL Save Session",
-            web::WebRequest{}
+            makeBackendRequest()
                 .timeout(asp::Duration::fromSecs(15))
                 .bodyJSON(payload)
                 .post(baseUrl + "/api/sessions/save"),
@@ -765,7 +774,7 @@ protected:
 
         m_actionTask.spawn(
             "DSFGDL Export Level",
-            web::WebRequest{}
+            makeBackendRequest()
                 .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/level/export"),
