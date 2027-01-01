@@ -14,6 +14,23 @@ Set these environment variables:
 
 Keep the API key on the backend. Never place it in the Geode mod or commit it to Git.
 
+## Deploy on Render
+
+A Render Blueprint is provided at the repository root in render.yaml. Create a Blueprint from this repository and select branch feat/render-deployment; Render will read the service configuration from that file.
+
+The service runs from the backend directory, binds to 0.0.0.0, uses Render's injected PORT, and exposes GET /health as its health check. The backend currently uses only the Python standard library, so backend/requirements.txt is intentionally empty.
+
+Before using the hosted service, set these secrets in the Render service environment:
+
+- DSFGDL_API_KEY — private key from an OpenAI-compatible AI provider.
+- DSFGDL_API_BASE_URL — provider API base URL, for example https://api.openai.com/v1.
+- DSFGDL_MODEL — model ID supported by that provider.
+- DSFGDL_ACCESS_TOKEN — a separate, long random token used by the Geode mod to authenticate with this backend.
+
+The Blueprint enables DSFGDL_REQUIRE_AUTH=true. The public /health endpoint remains available for Render health checks; all other API routes require the bearer token. Enter the same DSFGDL_ACCESS_TOKEN value in the Geode mod's Backend Access Token setting. Never use the AI provider key as the backend access token, and never commit either secret to Git.
+
+Render's free web service filesystem is temporary and the service may spin down when idle. Session checkpoint files may therefore be lost after a restart or redeploy on the free plan. Use persistent storage if durable session recovery is required.
+
 ## Run
 
 From this directory:
@@ -22,7 +39,7 @@ From this directory:
 python server.py --host 127.0.0.1 --port 8765
 ```
 
-Use `--host 0.0.0.0` (or `DSFGDL_HOST` / `DSFGDL_PORT`) when connecting from an Android device on the same LAN.
+Use `--host 0.0.0.0` (or DSFGDL_HOST / DSFGDL_PORT) when connecting from an Android device on the same LAN. The server also honors Render's PORT environment variable.
 
 ## API
 
