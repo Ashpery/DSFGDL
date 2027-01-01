@@ -56,8 +56,14 @@
     "backend-url": {
       "type": "string",
       "name": "Backend URL",
-      "description": "Base URL of the DSFGDL Python backend (e.g. http://127.0.0.1:8765 or your PC LAN IP).",
+      "description": "Base URL of the DSFGDL Python backend (for example, your hosted Render URL).",
       "default": "http://127.0.0.1:8765"
+    },
+    "backend-access-token": {
+      "type": "string",
+      "name": "Backend Access Token",
+      "description": "Bearer token configured as DSFGDL_ACCESS_TOKEN on the hosted backend. Leave empty for local development.",
+      "default": ""
     },
     "request-timeout": {
       "type": "int",
