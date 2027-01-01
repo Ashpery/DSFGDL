@@ -260,6 +260,76 @@ def design_section(request: dict[str, Any]) -> dict[str, Any]:
     return validate_decoration_plan(_chat(messages))
 
 
+def inspect_designer_screenshot(request: dict[str, Any]) -> dict[str, Any]:
+    """Let Designer inspect a screenshot and report visible decoration problems only."""
+    image_b64 = request.get("screenshot_base64", "")
+    if not isinstance(image_b64, str) or not image_b64:
+        raise AIError("Designer screenshot inspection requires screenshot_base64.")
+    try:
+        raw = base64.b64decode(image_b64, validate=True)
+    except ValueError as exc:
+        raise AIError("Screenshot is not valid base64.") from exc
+    if not raw:
+        raise AIError("Screenshot image is empty.")
+    if len(raw) > MAX_IMAGE_BYTES:
+        raise AIError("Screenshot exceeds the 8 MB limit.")
+    mime = request.get("image_mime", "image/png")
+    if mime not in {"image/png", "image/jpeg", "image/webp"}:
+        raise AIError("image_mime must be image/png, image/jpeg, or image/webp.")
+
+    try:
+        style_mix = normalize_style_mix(request.get("style_mix", {"Modern Glow": 100}))
+    except ValueError as exc:
+        raise AIError(str(exc)) from exc
+
+    model = os.getenv("DSFGDL_VISION_MODEL") or None
+    messages = [
+        {"role": "system", "content": (
+            "You are DSFGDL AI Designer inspecting your own Geometry Dash decoration screenshot. "
+            "This is a visual inspection request, not a conversation and not a request to redesign. "
+            "Identify only observable decoration problems: unfinished/plain gameplay blocks, "
+            "missing or inconsistent outlines, weak or excessive glow, awkward spacing, empty "
+            "background areas, style mismatch, visual clutter, and decoration that obscures gameplay. "
+            "Do not invent problems; distinguish definite issues from optional stylistic suggestions. "
+            "Never recommend changing original gameplay, routes, hitboxes, object positions, or timing. "
+            "Return JSON with summary (string), issues (array of objects with severity, area, "
+            "problem, and suggested_fix), and strengths (array of strings)."
+        )},
+        {"role": "user", "content": [
+            {"type": "text", "text": json.dumps({
+                "section": request.get("section", {}),
+                "style_mix": style_mix,
+                "style_definitions": describe_style_mix(style_mix),
+                "design_instructions": request.get("instructions", ""),
+                "inspection_note": "Analyze this screenshot and point out what visibly needs improvement. Do not redesign it.",
+            }, ensure_ascii=False)},
+            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{image_b64}"}},
+        ]},
+    ]
+    result = _chat(messages, model=model)
+    if not isinstance(result.get("issues", []), list):
+        raise AIError("Designer inspection field issues must be an array.")
+    if not isinstance(result.get("strengths", []), list):
+        raise AIError("Designer inspection field strengths must be an array.")
+    clean_issues = []
+    for item in result.get("issues", [])[:30]:
+        if isinstance(item, dict):
+            severity = str(item.get("severity", "suggestion")).lower()
+            if severity not in {"critical", "major", "minor", "suggestion"}:
+                severity = "suggestion"
+            clean_issues.append({
+                "severity": severity,
+                "area": str(item.get("area", ""))[:160],
+                "problem": str(item.get("problem", ""))[:500],
+                "suggested_fix": str(item.get("suggested_fix", ""))[:500],
+            })
+    return {
+        "summary": str(result.get("summary", ""))[:1200],
+        "issues": clean_issues,
+        "strengths": [str(x)[:300] for x in result.get("strengths", [])[:20]],
+    }
+
+
 def critique_section(request: dict[str, Any]) -> dict[str, Any]:
     image_b64 = request.get("screenshot_base64", "")
     if not isinstance(image_b64, str) or not image_b64:
