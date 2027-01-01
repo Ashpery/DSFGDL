@@ -391,6 +391,96 @@ def critique_section(request: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def critique_decoration_plan(request: dict[str, Any]) -> dict[str, Any]:
+    """Critic reviews a Designer plan without requiring a screenshot."""
+    plan = request.get("decoration_plan")
+    if not isinstance(plan, dict) or not isinstance(plan.get("objects"), list):
+        raise AIError("Critic requires a decoration_plan with an objects array.")
+    try:
+        style_mix = normalize_style_mix(request.get("style_mix", {"Modern Glow": 100}))
+    except ValueError as exc:
+        raise AIError(str(exc)) from exc
+    messages = [
+        {"role": "system", "content": (
+            "You are DSFGDL AI Critic, an independent Geometry Dash decoration reviewer. "
+            "Review the Designer's proposed decoration plan for coherent composition, "
+            "readability, object variety, style adherence, sensible density, and clear gameplay. "
+            "You are not the Designer: do not generate objects or rewrite the plan. "
+            "Be specific and fair; do not invent visual facts that cannot be inferred from the "
+            "plan. Check coordinates against the supplied section bounds when available. "
+            "Never suggest changing original gameplay, routes, hitboxes, object positions, or timing. "
+            "Return JSON with approved (boolean), score (0-100), issues (array of concise strings), "
+            "and revision_instructions (array of actionable instructions for Designer)."
+        )},
+        {"role": "user", "content": json.dumps({
+            "section": request.get("section", {}),
+            "style_mix": style_mix,
+            "style_definitions": describe_style_mix(style_mix),
+            "decoration_plan": plan,
+            "review_round": request.get("review_round", 1),
+        }, ensure_ascii=False)},
+    ]
+    result = _chat(messages)
+    if not isinstance(result.get("approved"), bool):
+        raise AIError("Critic response is missing boolean approved.")
+    for field in ("issues", "revision_instructions"):
+        if not isinstance(result.get(field, []), list):
+            raise AIError(f"Critic response field {field} must be an array.")
+    try:
+        score_value = float(result.get("score", 0))
+        score = max(0, min(100, int(round(score_value)))) if math.isfinite(score_value) else 0
+    except (TypeError, ValueError):
+        score = 0
+    return {
+        "approved": result["approved"],
+        "score": score,
+        "issues": [str(x)[:500] for x in result.get("issues", [])[:30]],
+        "revision_instructions": [str(x)[:500] for x in result.get("revision_instructions", [])[:30]],
+    }
+
+
+def run_designer_critic_cycle(request: dict[str, Any]) -> dict[str, Any]:
+    """Run Designer -> Critic -> optional Designer revision, returning an auditable dialogue."""
+    plan = design_section(request)
+    dialogue = [{
+        "speaker": "Designer",
+        "message": plan.get("notes") or f"Created a first decoration pass with {len(plan['objects'])} objects.",
+    }]
+    critique = None
+    max_rounds = 2
+    for review_round in range(1, max_rounds + 1):
+        critique = critique_decoration_plan({
+            "section": request.get("section", {}),
+            "style_mix": request.get("style_mix", {"Modern Glow": 100}),
+            "decoration_plan": plan,
+            "review_round": review_round,
+        })
+        critic_message = (
+            f"Review {review_round}: score {critique['score']}/100; "
+            + ("approved." if critique["approved"] else "needs revision.")
+        )
+        if critique["issues"]:
+            critic_message += " " + " ".join(critique["issues"][:5])
+        dialogue.append({"speaker": "Critic", "message": critic_message[:1800]})
+        if critique["approved"] or review_round == max_rounds:
+            break
+        plan = revise_section({
+            **request,
+            "decoration_plan": plan,
+            "critique": critique,
+        })
+        dialogue.append({
+            "speaker": "Designer",
+            "message": plan.get("notes") or f"Applied Critic feedback in revision {review_round}.",
+        })
+    return {
+        "plan": plan,
+        "critique": critique,
+        "dialogue": dialogue,
+        "review_rounds": review_round,
+    }
+
+
 def revise_section(request: dict[str, Any]) -> dict[str, Any]:
     plan = request.get("decoration_plan")
     critique = request.get("critique")
