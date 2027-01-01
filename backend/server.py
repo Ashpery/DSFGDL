@@ -7,6 +7,7 @@ import binascii
 import json
 import os
 import re
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -128,11 +129,25 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _authorize(self) -> bool:
+        required = os.getenv("DSFGDL_REQUIRE_AUTH", "false").strip().lower() in {"1", "true", "yes"}
+        if not required:
+            return True
+        expected = os.getenv("DSFGDL_ACCESS_TOKEN", "").strip()
+        if not expected:
+            self._send(503, {"ok": False, "error": "Backend access token is not configured."})
+            return False
+        supplied = self.headers.get("Authorization", "")
+        if not hmac.compare_digest(supplied, "Bearer " + expected):
+            self._send(401, {"ok": False, "error": "Unauthorized. Configure the DSFGDL backend access token in the mod settings."})
+            return False
+        return True
+
     def do_OPTIONS(self) -> None:
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", self._cors_origin())
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.end_headers()
 
     def do_GET(self) -> None:
@@ -149,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
                     "diagnostics": diag,
                 },
             })
+        elif not self._authorize():
+            return
         elif self.path == "/api/diagnostics":
             self._send(200, {"ok": True, "result": get_provider_diagnostics()})
         elif self.path == "/api/sessions":
@@ -178,6 +195,8 @@ class Handler(BaseHTTPRequestHandler):
         return payload
 
     def do_POST(self) -> None:
+        if not self._authorize():
+            return
         routes = {
             "/api/design": design_section,
             "/api/critic": critique_section,
