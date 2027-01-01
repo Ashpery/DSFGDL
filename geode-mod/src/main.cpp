@@ -1236,6 +1236,11 @@ protected:
     }
 
 public:
+    void onExit() override {
+        if (s_instance == this) s_instance = nullptr;
+        Popup::onExit();
+    }
+
     void onClose(CCObject* sender) override {
         // Keep the popup and its TaskHolders alive while an action is running.
         if (m_isBusy) {
