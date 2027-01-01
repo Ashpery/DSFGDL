@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/Popup.hpp>
+#include <Geode/ui/GeodeUI.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/web.hpp>
 
@@ -273,8 +274,22 @@ protected:
             "bigFont.fnt"
         );
         footerLabel->setScale(0.26f);
-        footerLabel->setPosition({200.f, 18.f});
+        footerLabel->setPosition({170.f, 18.f});
         m_mainLayer->addChild(footerLabel);
+
+        auto settingsMenu = CCMenu::create();
+        settingsMenu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(settingsMenu);
+
+        auto settingsSprite = ButtonSprite::create("Settings");
+        if (settingsSprite) {
+            settingsSprite->setScale(0.48f);
+            auto settingsButton = CCMenuItemSpriteExtra::create(
+                settingsSprite, this, menu_selector(DSFGDLWorkspace::onSettings)
+            );
+            settingsButton->setPosition({350.f, 18.f});
+            settingsMenu->addChild(settingsButton);
+        }
 
         this->pingBackend(true);
         return true;
@@ -824,6 +839,10 @@ protected:
                 );
             }
         );
+    }
+
+    void onSettings(CCObject*) {
+        geode::openSettingsPopup(Mod::get());
     }
 
     void onPrevSection(CCObject*) {
