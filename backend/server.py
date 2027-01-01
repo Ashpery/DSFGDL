@@ -17,6 +17,7 @@ from character_voices import synthesize_voice
 from dsfgdl_ai import (
     AIError,
     critique_section,
+    inspect_designer_screenshot,
     design_section,
     get_provider_diagnostics,
     revise_section,
