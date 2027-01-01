@@ -31,7 +31,7 @@ from gd_level import (
 from session_store import SessionError, list_sessions, load_session, save_session
 
 MAX_BODY = 32 * 1024 * 1024
-LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
+LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$")
 
 
 def _import_level_from_payload(payload: dict[str, Any]) -> ParsedLevel:
@@ -213,23 +213,24 @@ class Handler(BaseHTTPRequestHandler):
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     default_host = os.getenv("DSFGDL_HOST", "127.0.0.1")
-    raw_port = os.getenv("DSFGDL_PORT", "8765")
+    # Render supplies PORT at runtime. Keep DSFGDL_PORT as the local override.
+    raw_port = os.getenv("PORT", os.getenv("DSFGDL_PORT", "8765"))
     try:
         default_port = int(raw_port)
     except ValueError as exc:
-        raise ValueError(f"DSFGDL_PORT must be an integer, got {raw_port!r}.") from exc
+        raise ValueError(f"PORT/DSFGDL_PORT must be an integer, got {raw_port!r}.") from exc
 
     parser = argparse.ArgumentParser(description="DSFGDL Python AI & Level Pipeline Backend")
     parser.add_argument(
         "--host",
         default=default_host,
-        help="Interface to bind (default: DSFGDL_HOST or 127.0.0.1; use 0.0.0.0 for LAN).",
+        help="Interface to bind (default: DSFGDL_HOST or 127.0.0.1; use 0.0.0.0 on Render/LAN).",
     )
     parser.add_argument(
         "--port",
         type=int,
         default=default_port,
-        help="TCP port to listen on (default: DSFGDL_PORT or 8765).",
+        help="TCP port to listen on (default: Render PORT, DSFGDL_PORT, or 8765).",
     )
     args = parser.parse_args(argv)
     if not (1 <= args.port <= 65535):
