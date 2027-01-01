@@ -64,7 +64,7 @@ def get_provider_diagnostics() -> dict[str, Any]:
 
 def _config() -> tuple[str, str, str]:
     base = os.getenv("DSFGDL_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
-    key = os.getenv("GEMINI_API_KEY", "").strip()
+    key = (os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("DSFGDL_API_KEY", "").strip())
     model = os.getenv("DSFGDL_MODEL", "gemini-helium").strip() or "gemini-helium"
     if not key:
         raise AIError("GEMINI_API_KEY (or legacy DSFGDL_API_KEY) is not set. Configure a Gemini API key from Google AI Studio.")
