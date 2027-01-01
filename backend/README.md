@@ -6,10 +6,10 @@ This is the first working AI-service layer for the Designer/Critic workflow. It 
 
 Set these environment variables:
 
-- `DSFGDL_API_KEY` — API key for an OpenAI-compatible provider.
-- `DSFGDL_API_BASE_URL` — API base URL (defaults to `https://api.openai.com/v1`).
-- `DSFGDL_MODEL` — text/Designer model (defaults to `gpt-4o-mini`).
-- `DSFGDL_VISION_MODEL` — optional vision model for the Critic (defaults to the Designer model).
+- `GEMINI_API_KEY` — Gemini API key from Google AI Studio.
+- `DSFGDL_API_BASE_URL` — Gemini-compatible API base URL (defaults to `https://generativelanguage.googleapis.com/v1beta/openai`).
+- `DSFGDL_MODEL` — text/Designer model (defaults to `gemini-helium`).
+- `DSFGDL_VISION_MODEL` — optional vision model for the Critic (defaults to the Designer model). Gemini models that accept image input should be selected.
 - `DSFGDL_RESPONSE_FORMAT` — JSON response mode (`json_object` default, `auto` to retry without `response_format` if unsupported, or `off`/`none`).
 
 Keep the API key on the backend. Never place it in the Geode mod or commit it to Git.
@@ -22,9 +22,9 @@ The service runs from the backend directory, binds to 0.0.0.0, uses Render's inj
 
 Before using the hosted service, set these secrets in the Render service environment:
 
-- DSFGDL_API_KEY — private key from an OpenAI-compatible AI provider.
-- DSFGDL_API_BASE_URL — provider API base URL, for example https://api.openai.com/v1.
-- DSFGDL_MODEL — model ID supported by that provider.
+- GEMINI_API_KEY — private Gemini API key from Google AI Studio.
+- DSFGDL_API_BASE_URL — Gemini-compatible API base URL (defaults to https://generativelanguage.googleapis.com/v1beta/openai).
+- DSFGDL_MODEL — Gemini model ID (defaults to gemini-helium).
 - DSFGDL_ACCESS_TOKEN — a separate, long random token used by the Geode mod to authenticate with this backend.
 
 The Blueprint enables DSFGDL_REQUIRE_AUTH=true. The public /health endpoint remains available for Render health checks; all other API routes require the bearer token. Enter the same DSFGDL_ACCESS_TOKEN value in the Geode mod's Backend Access Token setting. Never use the AI provider key as the backend access token, and never commit either secret to Git.
@@ -76,4 +76,4 @@ python3 -m unittest discover -s backend -p "test_*.py" -v
 
 ## Current boundary
 
-The backend supports `.gmd`, `.gdlvl`, and live `k4_string` import/export, section analysis, AI Designer/Critic/Revise, GD object serialization into separate level copies, and session persistence. The Geode C++ mod (`geode-mod/src/main.cpp`) connects to `/health`, `/api/level/analyze`, `/api/level/decorate-section`, `/api/level/export`, and `/api/sessions/save`, saving exported `.gmd` copies into the mod save directory. In-editor screenshot capture for the AI Critic and direct in-editor object insertion remain upcoming milestones. The AI provider must support the Chat Completions API; the Critic additionally requires image input support. Character voice synthesis is available as a backend endpoint, but automatic playback is not wired into a dialogue interface yet.
+The backend supports `.gmd`, `.gdlvl`, and live `k4_string` import/export, section analysis, AI Designer/Critic/Revise, GD object serialization into separate level copies, and session persistence. The Geode C++ mod (`geode-mod/src/main.cpp`) connects to `/health`, `/api/level/analyze`, `/api/level/decorate-section`, `/api/level/export`, and `/api/sessions/save`, saving exported `.gmd` copies into the mod save directory. In-editor screenshot capture for the AI Critic and direct in-editor object insertion remain upcoming milestones. The backend uses Google Gemini through the documented OpenAI-compatible Chat Completions endpoint. The Critic sends screenshots as base64 data-URL image inputs; choose a Gemini model that supports image understanding. The transport format is OpenAI-compatible, but requests go to Google and use a Gemini API key. Character voice synthesis is available as a backend endpoint, but automatic playback is not wired into a dialogue interface yet.
