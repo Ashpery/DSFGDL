@@ -16,6 +16,15 @@
 - **Level Export:** the backend supports `.gmd` and `.gdlvl`; the current Geode workspace exports a separate `.gmd` copy.
 - **Original-Level Protection:** keeps generated decoration in a separate copy and preserves the source level and its gameplay.
 
+## Supported Android build targets
+
+| Build | Geometry Dash | Geode | Architecture |
+|---|---|---|---|
+| Current | 2.2091 | 6.1.0 | Android64 |
+| Legacy | 2.2081 | 5.9.0 | Android64 |
+
+The legacy build has its own branch and GitHub Actions workflow so it does not change the current Geode 6 build. See [the legacy build workflow](.github/workflows/build-legacy.yml).
+
 ## What DSFGDL consists of
 
 - **Geode mod (C++):** integrates DSFGDL into Geometry Dash and provides its in-game interface.
