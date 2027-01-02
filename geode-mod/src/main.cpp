@@ -228,6 +228,7 @@ protected:
     std::vector<int> m_usedGroups;
     std::vector<int> m_usedColorChannels;
     std::map<size_t, matjson::Value> m_sectionPlans;
+    std::map<size_t, std::vector<std::string>> m_sectionSerializedObjects;
     bool m_backendOnline = false;
     bool m_isBusy = false;
 
@@ -510,6 +511,7 @@ protected:
 
                 m_sections.clear();
                 m_sectionPlans.clear();
+                m_sectionSerializedObjects.clear();
                 m_currentSection = 0;
                 if (auto arr = result["sections"].asArray()) {
                     m_sections = arr.unwrap();
@@ -660,6 +662,13 @@ protected:
                 m_sectionPlans[targetSection] = plan;
                 if (result.contains("serialized")) {
                     this->mergeSerializedIds(result["serialized"]);
+                    std::vector<std::string> serializedObjects;
+                    if (auto objects = result["serialized"]["gd_objects"].asArray()) {
+                        for (auto const& value : objects.unwrap()) {
+                            if (auto raw = value.asString()) serializedObjects.push_back(raw.unwrap());
+                        }
+                    }
+                    m_sectionSerializedObjects[targetSection] = std::move(serializedObjects);
                 }
                 this->updateSectionHeader();
                 this->saveSessionSnapshot(baseUrl);
@@ -777,46 +786,104 @@ protected:
     }
 
     void captureEditorScreenshot() {
-        if (!m_editorUI || !m_editorUI->m_editorLayer) {
+        auto* editorLayer = m_editorUI ? m_editorUI->m_editorLayer : nullptr;
+        if (!editorLayer) {
             this->setStatus("Cannot capture screenshot: editor layer is unavailable.", {255, 140, 140});
             return;
         }
+        if (m_sections.empty() || !m_sectionPlans.contains(m_currentSection)) {
+            this->setStatus("Design the current section first. The screenshot preview places its actual GD objects temporarily.", {255, 200, 120});
+            return;
+        }
+        auto serializedIt = m_sectionSerializedObjects.find(m_currentSection);
+        if (serializedIt == m_sectionSerializedObjects.end() || serializedIt->second.empty()) {
+            this->setStatus("This section has no serialized GD objects yet. Run Design again to generate them.", {255, 200, 120});
+            return;
+        }
+
+        // Build the native GD object stream returned by the backend. These objects
+        // exist only long enough to render the screenshot and are removed immediately.
+        std::string objectStream;
+        for (auto const& object : serializedIt->second) {
+            if (!objectStream.empty()) objectStream.push_back(';');
+            objectStream += object;
+        }
+        auto created = editorLayer->createObjectsFromString(objectStream, true, true);
+        if (!created || created->count() == 0) {
+            this->setStatus("Geometry Dash could not instantiate the generated decoration objects.", {255, 140, 140});
+            return;
+        }
+
+        // Apply preview colors directly to the temporary sprites so the screenshot
+        // does not depend on newly allocated color channels being committed to the level.
+        auto const& plan = m_sectionPlans[m_currentSection];
+        if (auto planObjects = plan["objects"].asArray()) {
+            auto count = std::min<int>(created->count(), static_cast<int>(planObjects.unwrap().size()));
+            for (int i = 0; i < count; ++i) {
+                auto* object = static_cast<GameObject*>(created->objectAtIndex(i));
+                auto const& spec = planObjects.unwrap()[i];
+                auto color = spec["color"].asString().unwrapOr("#FFFFFF");
+                if (color.size() == 7 && color[0] == '#') {
+                    auto hex = [](char ch) -> int {
+                        if (ch >= '0' && ch <= '9') return ch - '0';
+                        if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+                        if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+                        return 15;
+                    };
+                    ccColor3B rgb{
+                        static_cast<GLubyte>(hex(color[1]) * 16 + hex(color[2])),
+                        static_cast<GLubyte>(hex(color[3]) * 16 + hex(color[4])),
+                        static_cast<GLubyte>(hex(color[5]) * 16 + hex(color[6]))
+                    };
+                    object->setObjectColor(rgb);
+                }
+                auto opacity = spec["opacity"].asDouble().unwrapOr(1.0);
+                object->setOpacity(static_cast<GLubyte>(std::clamp(opacity, 0.0, 1.0) * 255.0));
+            }
+        }
+
         auto winSize = CCDirector::sharedDirector()->getWinSize();
         auto width = std::max(1, static_cast<int>(winSize.width));
         auto height = std::max(1, static_cast<int>(winSize.height));
         auto renderTexture = CCRenderTexture::create(width, height);
         if (!renderTexture) {
+            for (int i = created->count() - 1; i >= 0; --i) {
+                editorLayer->removeObject(static_cast<GameObject*>(created->objectAtIndex(i)), true);
+            }
             this->setStatus("Could not create the screenshot render target.", {255, 140, 140});
             return;
         }
+
         renderTexture->beginWithClear(0.f, 0.f, 0.f, 1.f);
-        m_editorUI->m_editorLayer->visit();
+        editorLayer->visit();
         renderTexture->end();
+
         auto image = renderTexture->newCCImage(true);
-        if (!image) {
-            this->setStatus("Geometry Dash did not return screenshot image data.", {255, 140, 140});
-            return;
-        }
         auto saveDir = Mod::get()->getSaveDir();
         auto directoryResult = file::createDirectoryAll(saveDir);
-        if (!directoryResult) {
-            CC_SAFE_DELETE(image);
-            this->setStatus(fmt::format("Could not create screenshot folder: {}", directoryResult.unwrapErr()), {255, 140, 140});
-            return;
-        }
         auto screenshotPath = saveDir / "editor-preview.png";
-        bool saved = image->saveToFile(screenshotPath.string().c_str(), true);
+        bool saved = image && directoryResult && image->saveToFile(screenshotPath.string().c_str(), true);
         CC_SAFE_DELETE(image);
+
+        // Always remove the temporary objects; the user's original level stays unchanged.
+        for (int i = created->count() - 1; i >= 0; --i) {
+            editorLayer->removeObject(static_cast<GameObject*>(created->objectAtIndex(i)), true);
+        }
+
         if (!saved) {
-            this->setStatus("Screenshot capture worked, but PNG encoding failed.", {255, 140, 140});
+            this->setStatus("Temporary objects were removed, but the editor screenshot could not be saved.", {255, 140, 140});
             return;
         }
+
         auto pathText = screenshotPath.string();
         auto popup = ScreenshotReviewPopup::create(pathText, [this, pathText](bool approved) {
             if (approved) {
-                this->setStatus(fmt::format("Screenshot approved and saved to {}. Critic upload is the next bridge step.", pathText), {175, 245, 195});
+                this->setStatus(
+                    fmt::format("Real editor screenshot approved (temporary GD objects removed). Saved: {}", pathText),
+                    {175, 245, 195}
+                );
             } else {
-                this->setStatus("Screenshot denied. No Critic review was started.", {255, 200, 130});
+                this->setStatus("Screenshot denied. Temporary objects were already removed; the original level is unchanged.", {255, 200, 130});
             }
         });
         if (!popup) {
