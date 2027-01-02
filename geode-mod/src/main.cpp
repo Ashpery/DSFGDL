@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <chrono>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -497,7 +498,7 @@ protected:
         m_healthTask.spawn(
             "DSFGDL Health Check",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(std::min<int64_t>(10, this->requestTimeoutSeconds())))
+                .timeout(std::chrono::seconds(std::min<int64_t>(10, this->requestTimeoutSeconds())))
                 .get(baseUrl + "/health"),
             [this, baseUrl, showInStatus](web::WebResponse res) {
                 auto parsed = parseBackendResult(res, baseUrl);
@@ -573,7 +574,7 @@ protected:
         m_actionTask.spawn(
             "DSFGDL Analyze Level",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .timeout(std::chrono::seconds(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/level/analyze"),
             [this, baseUrl, chainDesignAfter](web::WebResponse res) {
@@ -722,7 +723,7 @@ protected:
         m_actionTask.spawn(
             "DSFGDL Design Section",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .timeout(std::chrono::seconds(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/level/decorate-section"),
             [this, baseUrl, targetSection](web::WebResponse res) {
@@ -785,7 +786,7 @@ protected:
         m_actionTask.spawn(
             "DSFGDL Ask Designer",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .timeout(std::chrono::seconds(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/designer/chat"),
             [this, message](web::WebResponse res) {
@@ -822,7 +823,7 @@ protected:
         m_actionTask.spawn(
             "DSFGDL Send Screenshot to Designer",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .timeout(std::chrono::seconds(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/designer/inspect-screenshot"),
             [this, baseUrl](web::WebResponse res) {
@@ -984,7 +985,7 @@ protected:
         m_actionTask.spawn(
             "DSFGDL Critic Review",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .timeout(std::chrono::seconds(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/critic/plan"),
             [this, baseUrl](web::WebResponse res) {
@@ -1063,7 +1064,7 @@ protected:
         m_actionTask.spawn(
             "DSFGDL Designer Critic Cycle",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .timeout(std::chrono::seconds(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/design/critic-cycle"),
             [this, baseUrl, targetSection](web::WebResponse res) {
@@ -1111,7 +1112,7 @@ protected:
         m_sessionTask.spawn(
             "DSFGDL Restore Session",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(10))
+                .timeout(std::chrono::seconds(10))
                 .bodyJSON(payload)
                 .post(baseUrl + "/api/sessions/load"),
             [this](web::WebResponse res) {
@@ -1191,7 +1192,7 @@ protected:
         m_sessionTask.spawn(
             "DSFGDL Save Session",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(15))
+                .timeout(std::chrono::seconds(15))
                 .bodyJSON(payload)
                 .post(baseUrl + "/api/sessions/save"),
             [](web::WebResponse res) {
@@ -1243,7 +1244,7 @@ protected:
         m_actionTask.spawn(
             "DSFGDL Export Level",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .timeout(std::chrono::seconds(this->requestTimeoutSeconds()))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/level/export"),
             [this, baseUrl, levelName](web::WebResponse res) {
