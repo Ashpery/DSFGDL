@@ -6,7 +6,6 @@ never fabricates screenshots or treats an unrendered plan as reviewed.
 from __future__ import annotations
 
 import base64
-import math
 from typing import Any, Callable
 
 from dsfgdl_ai import AIError, critique_section, design_section, revise_section
@@ -119,6 +118,8 @@ def run_decoration_pipeline(
 
         try:
             plan = design_section(request)
+            if len(plan.get("objects", [])) > budget:
+                raise PipelineError(f"Designer exceeded the section object budget ({budget}).")
             approved = False
             critique: dict[str, Any] = {}
             revisions = 0
@@ -162,6 +163,8 @@ def run_decoration_pipeline(
                     "decoration_plan": plan,
                     "critique": critique,
                 })
+                if len(plan.get("objects", [])) > budget:
+                    raise PipelineError(f"Revised plan exceeded the section object budget ({budget}).")
                 revisions += 1
 
             plans.append(plan)
