@@ -1,27 +1,33 @@
 # DSFGDL Geode Mod
 
-This directory contains the Geometry Dash integration.
+This directory contains the Geometry Dash integration for DSFGDL.
 
-## Current prototype milestone
+## In-game interface
 
-- Geode mod project metadata (`geode 6.1.0`, Android64 `2.2091`) and CMake configuration.
-- Editor hook (`EditorUI::init`) adding the DSFGDL button and opening `DSFGDLWorkspace`.
-- Async `web::WebRequest` integration with the Python backend:
-  - `GET /health` connection indicator on workspace open.
-  - Live level extraction (`LevelEditorLayer::getLevelString()` / `m_level`) sent to `POST /api/level/analyze` for section splitting and section navigation.
-  - Ask AI prompt input + style/budget settings sent to `POST /api/level/decorate-section`.
-  - Separate-copy `.gmd` export via `POST /api/level/export` saved into the mod save directory, plus session snapshot persistence via `POST /api/sessions/save`.
+Open the Geometry Dash level editor and press the **DSFGDL** button. The workspace provides these actions:
 
-- **Screenshot approval gate:** captures the current editor view, opens an in-game image preview, and waits for an explicit Continue or Deny decision. Continue sends the image to the configured AI Designer endpoint; Deny or closing the preview cancels the upload.
+- **Overview:** check the backend connection and workspace status.
+- **Analyze:** read the current level and divide it into sections.
+- **Ask AI:** send decoration instructions to the AI Designer.
+- **Screenshot:** capture the current editor view and open the approval preview. **Continue** sends the screenshot for AI inspection; **Deny** or closing the preview cancels the upload.
+- **Design:** generate a decoration plan for the selected section.
+- **Critic / Cycle:** review a decoration plan or run the Designer–Critic revision cycle.
+- **Export:** save the decorated level as a separate `.gmd` copy.
 
-This remains a development build. Generated decoration is exported as a separate .gmd copy; generated objects are not automatically inserted into the live editor. A configured AI provider is required for model-backed generation and screenshot inspection.
+The screenshot action is explicitly labelled **Screenshot** in the workspace action bar; it was previously labelled **Send**.
 
-## Build
+## Backend connection
 
-Build with the Geode SDK installed and the `GEODE_SDK` environment variable
-pointing to that SDK. Configure and build this directory with CMake using the
-toolchain and platform settings required by Geode.
+The default backend URL is `https://dsfgdl.onrender.com`. It can be changed in DSFGDL's Geode settings under **Backend Connection**. The backend URL is a base URL; do not append an API route.
+
+If the setting is reset after removing the mod's saved configuration, a fresh installation uses the hosted URL above rather than the local-development address `127.0.0.1:8765`.
+
+A backend AI provider must be configured for model-backed decoration and screenshot inspection. If the hosted backend requires access authentication, configure the matching access token in the mod settings.
+
+## Level safety
+
+Generated decoration is exported as a separate `.gmd` file in the mod save directory. DSFGDL does not automatically insert generated objects into the live editor or overwrite the source level.
 
 ## Compatibility
 
-Targets Geometry Dash Android `2.2091` on Geode `6.1.0`. Compiled in CI via GitHub Actions (`geode-sdk/build-geode-mod-docker@v1`).
+Targets Geometry Dash Android `2.2081` with Geode `5.9.0` (Android64). This legacy branch uses `.github/workflows/build-legacy.yml` and is kept separate from the current Geode 6 build.
