@@ -62,6 +62,12 @@ See `examples/ai-pipeline-request.json` for the Designer request shape. Critic r
 
 The Designer and Critic accept `style_mix` with any combination of Modern Glow, Extreme Demon, Artistic, and Detailed Tech. Each preset has a built-in visual definition. Percentages are treated as relative weights and normalized to total 100; unknown names, negative values, values above 100, and an all-zero mix are rejected. For example, weights of 60, 50, and 75 are normalized proportionally. Natural-language `instructions` remain available for additional direction.
 
+## Private Visual Reference Library
+
+The AI Designer can retrieve up to three **real Geometry Dash screenshots** from `backend/vrl/` and send them as image inputs to the configured vision-capable model. References are selected using the requested style mix, section context, tags, detail, and density. The VRL is internal only: it has no user-facing UI or public endpoint.
+
+The repository starts with an empty `backend/vrl/references.json` on purpose. Add only genuine screenshots that you own or have permission to use; see `backend/vrl/README.md` for the manifest format. Set `DSFGDL_VRL_DIR` to a persistent directory on the backend host if the reference images must survive redeploys. Missing or invalid images are ignored; each image is limited to 5 MB and at most three are attached to a Designer request.
+
 ## Character voices (first implementation)
 
 `POST /api/voice` accepts JSON such as `{"character":"designer","text":"Decorating this section now","volume":0.55}`. Set `character` to `designer` or `critic`; `volume` is from 0 to 1. The response contains base64-encoded mono PCM WAV audio, its duration, and the generated syllable count. The voices are synthesized locally with Python's standard library: they are gibberish-like vocal tones, not text-to-speech, and do not speak or reproduce the message text. Designer and Critic use distinct pitch and timbre profiles. Keep playback volume/mute controls in the eventual UI.
