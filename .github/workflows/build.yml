@@ -28,7 +28,7 @@ jobs:
           path: geode-mod
           upload: false
 
-      - name: Prepare direct Geode artifact
+      - name: Prepare Geode package
         shell: bash
         run: |
           set -euo pipefail
@@ -41,9 +41,9 @@ jobs:
           mkdir -p dist
           cp "$FILE" dist/DSFGDL.geode
 
-      - name: Upload Geode package
+      - name: Upload Android64 artifact (GitHub downloads it as ZIP)
         uses: actions/upload-artifact@v7
         with:
-          name: DSFGDL.geode
+          name: DSFGDL-Android64
           path: dist/DSFGDL.geode
           if-no-files-found: error
