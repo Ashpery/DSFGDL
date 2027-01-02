@@ -9,6 +9,9 @@
 #include <cctype>
 #include <cstdint>
 #include <fstream>
+#include <functional>
+#include <iterator>
+#include <fstream>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -189,6 +192,87 @@ Result<matjson::Value> parseBackendResult(web::WebResponse const& res, std::stri
 }
 
 } // namespace
+
+class ScreenshotReviewPopup final : public Popup {
+    std::function<void(bool)> m_decision;
+    bool m_decided = false;
+
+    bool init(std::string const& imagePath, std::function<void(bool)> decision) {
+        if (!Popup::init(400.f, 280.f)) return false;
+        m_decision = std::move(decision);
+        this->setTitle("Screenshot Preview", "goldFont.fnt", 0.65f, 18.f);
+
+        auto image = CCSprite::create(imagePath.c_str());
+        if (!image) return false;
+        auto imageSize = image->getContentSize();
+        if (imageSize.width <= 0.f || imageSize.height <= 0.f) return false;
+        const float scale = std::min(340.f / imageSize.width, 185.f / imageSize.height);
+        image->setScale(scale);
+        image->setPosition({200.f, 164.f});
+        m_mainLayer->addChild(image);
+
+        auto hint = CCLabelBMFont::create("Only Continue sends this screenshot to the backend.", "chatFont.fnt");
+        hint->setScale(0.34f);
+        hint->setPosition({200.f, 68.f});
+        m_mainLayer->addChild(hint);
+
+        auto menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(menu);
+
+        auto continueSprite = ButtonSprite::create("Continue");
+        auto denySprite = ButtonSprite::create("Deny");
+        if (continueSprite) {
+            continueSprite->setScale(0.65f);
+            auto item = CCMenuItemSpriteExtra::create(
+                continueSprite, this, menu_selector(ScreenshotReviewPopup::onContinue)
+            );
+            item->setPosition({135.f, 35.f});
+            menu->addChild(item);
+        }
+        if (denySprite) {
+            denySprite->setScale(0.65f);
+            auto item = CCMenuItemSpriteExtra::create(
+                denySprite, this, menu_selector(ScreenshotReviewPopup::onDeny)
+            );
+            item->setPosition({265.f, 35.f});
+            menu->addChild(item);
+        }
+        return true;
+    }
+
+    void decide(bool approved) {
+        if (m_decided) return;
+        m_decided = true;
+        if (m_decision) m_decision(approved);
+        this->removeFromParentAndCleanup(true);
+    }
+
+    void onContinue(CCObject*) { this->decide(true); }
+    void onDeny(CCObject*) { this->decide(false); }
+
+    void onClose(CCObject* sender) override {
+        if (!m_decided) {
+            m_decided = true;
+            if (m_decision) m_decision(false);
+        }
+        Popup::onClose(sender);
+    }
+
+public:
+    static ScreenshotReviewPopup* create(
+        std::string const& imagePath,
+        std::function<void(bool)> decision
+    ) {
+        auto ret = new ScreenshotReviewPopup();
+        if (ret->init(imagePath, std::move(decision))) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
 
 class DSFGDLWorkspace final : public Popup {
     inline static DSFGDLWorkspace* s_instance = nullptr;
@@ -728,80 +812,13 @@ protected:
         );
     }
 
-    void runSendScreenshot() {
-        if (m_isBusy) {
-            this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
-            return;
-        }
-        auto urlRes = normalizeBackendUrl(Mod::get()->getSettingValue<std::string>("backend-url"));
-        if (!urlRes) {
-            this->setStatus(urlRes.unwrapErr(), {255, 140, 140});
-            return;
-        }
-
-        auto* director = CCDirector::sharedDirector();
-        auto* scene = director ? director->getRunningScene() : nullptr;
-        if (!scene || !m_editorUI) {
-            this->setStatus("Cannot capture the editor screenshot: editor scene is unavailable.", {255, 140, 140});
-            return;
-        }
-
-        auto winSize = director->getWinSize();
-        if (winSize.width <= 0 || winSize.height <= 0) {
-            this->setStatus("Cannot capture the editor screenshot: invalid screen size.", {255, 140, 140});
-            return;
-        }
-        auto* capture = CCRenderTexture::create(
-            static_cast<int>(winSize.width),
-            static_cast<int>(winSize.height)
-        );
-        if (!capture) {
-            this->setStatus("Could not create the screenshot render target.", {255, 140, 140});
-            return;
-        }
-
-        m_isBusy = true;
-        this->setStatus("Capturing the editor view and sending the screenshot to Designer...", {150, 210, 255});
-
-        // Hide DSFGDL itself so the screenshot shows the editor rather than this popup.
-        this->setVisible(false);
-        capture->begin();
-        scene->visit();
-        capture->end();
-        this->setVisible(true);
-
-        if (!capture->saveToFile("dsfgdl-send.png", kCCImageFormatPNG)) {
-            m_isBusy = false;
-            this->setStatus("Screenshot capture failed while saving the PNG.", {255, 140, 140});
-            return;
-        }
-
-        const std::string screenshotPath =
-            CCFileUtils::sharedFileUtils()->getWritablePath() + "dsfgdl-send.png";
-        std::ifstream screenshotFile(screenshotPath, std::ios::binary);
-        if (!screenshotFile) {
-            m_isBusy = false;
-            this->setStatus("Screenshot was saved but could not be read from the game folder.", {255, 140, 140});
-            return;
-        }
-        const std::istreambuf_iterator<char> pngBegin(screenshotFile);
-        const std::istreambuf_iterator<char> pngEnd{};
-        std::string png(pngBegin, pngEnd);
-        if (png.empty() || png.size() > 8 * 1024 * 1024) {
-            m_isBusy = false;
-            this->setStatus(
-                png.empty() ? "Captured screenshot is empty." : "Captured screenshot exceeds the 8 MB limit.",
-                {255, 140, 140}
-            );
-            return;
-        }
-
-        const std::string baseUrl = urlRes.unwrap();
+    void sendScreenshotToDesigner(std::string baseUrl, std::string png) {
         auto body = matjson::makeObject({
             { "screenshot_base64", encodeBase64(png) },
             { "image_mime", "image/png" }
         });
 
+        this->setStatus("Screenshot approved. Sending it to AI Designer...", {150, 210, 255});
         m_actionTask.spawn(
             "DSFGDL Send Screenshot to Designer",
             makeBackendRequest()
@@ -846,6 +863,97 @@ protected:
                 this->setStatus(report, {190, 220, 255});
             }
         );
+    }
+
+    void runSendScreenshot() {
+        if (m_isBusy) {
+            this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
+            return;
+        }
+        auto urlRes = normalizeBackendUrl(Mod::get()->getSettingValue<std::string>("backend-url"));
+        if (!urlRes) {
+            this->setStatus(urlRes.unwrapErr(), {255, 140, 140});
+            return;
+        }
+
+        auto* director = CCDirector::sharedDirector();
+        auto* scene = director ? director->getRunningScene() : nullptr;
+        if (!scene || !m_editorUI) {
+            this->setStatus("Cannot capture the editor screenshot: editor scene is unavailable.", {255, 140, 140});
+            return;
+        }
+
+        auto winSize = director->getWinSize();
+        if (winSize.width <= 0 || winSize.height <= 0) {
+            this->setStatus("Cannot capture the editor screenshot: invalid screen size.", {255, 140, 140});
+            return;
+        }
+        auto* capture = CCRenderTexture::create(
+            static_cast<int>(winSize.width),
+            static_cast<int>(winSize.height)
+        );
+        if (!capture) {
+            this->setStatus("Could not create the screenshot render target.", {255, 140, 140});
+            return;
+        }
+
+        m_isBusy = true;
+        this->setStatus("Capturing screenshot. Review it before sending it to AI Designer...", {150, 210, 255});
+
+        // Hide DSFGDL itself so the captured image contains the editor, not this popup.
+        this->setVisible(false);
+        capture->begin();
+        scene->visit();
+        capture->end();
+        this->setVisible(true);
+
+        const std::string screenshotName = "dsfgdl-send.png";
+        if (!capture->saveToFile(screenshotName.c_str(), kCCImageFormatPNG)) {
+            m_isBusy = false;
+            this->setStatus("Screenshot capture failed while saving the PNG.", {255, 140, 140});
+            return;
+        }
+
+        const std::string screenshotPath =
+            CCFileUtils::sharedFileUtils()->getWritablePath() + screenshotName;
+        std::ifstream screenshotFile(screenshotPath, std::ios::binary);
+        if (!screenshotFile) {
+            m_isBusy = false;
+            this->setStatus("Screenshot was saved but could not be read from the game folder.", {255, 140, 140});
+            return;
+        }
+        const std::istreambuf_iterator<char> pngBegin(screenshotFile);
+        const std::istreambuf_iterator<char> pngEnd{};
+        std::string png(pngBegin, pngEnd);
+        if (png.empty() || png.size() > 8 * 1024 * 1024) {
+            m_isBusy = false;
+            this->setStatus(
+                png.empty() ? "Captured screenshot is empty." : "Captured screenshot exceeds the 8 MB limit.",
+                {255, 140, 140}
+            );
+            return;
+        }
+
+        const std::string baseUrl = urlRes.unwrap();
+        auto preview = ScreenshotReviewPopup::create(
+            screenshotPath,
+            [this, baseUrl, png = std::move(png)](bool approved) mutable {
+                if (!approved) {
+                    m_isBusy = false;
+                    this->setStatus("Screenshot denied. Nothing was sent to the backend.", {255, 200, 130});
+                    return;
+                }
+                this->sendScreenshotToDesigner(baseUrl, std::move(png));
+            }
+        );
+        if (!preview) {
+            m_isBusy = false;
+            this->setStatus("Screenshot was captured, but its preview could not be opened. Nothing was sent.", {255, 140, 140});
+            return;
+        }
+
+        this->setStatus("Review the screenshot. Continue sends it to AI Designer; Deny cancels.", {175, 220, 255});
+        preview->show();
     }
 
     void runCriticCurrentSection() {
