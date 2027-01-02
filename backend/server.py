@@ -117,7 +117,7 @@ def handle_level_export(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "DSFGDL-Backend/0.2"
+    server_version = "DSFGDL-Backend/0.3.0"
 
     def _cors_origin(self) -> str:
         configured = os.getenv("DSFGDL_CORS_ORIGIN", "").strip()
@@ -214,11 +214,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {
                 "ok": True,
                 "service": "DSFGDL AI backend",
-                "version": "0.2",
+                "version": "0.3.0",
                 "diagnostics": diag,
                 "result": {
                     "service": "DSFGDL AI backend",
-                    "version": "0.2",
+                    "version": "0.3.0",
                     "diagnostics": diag,
                 },
             })
