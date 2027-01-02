@@ -270,10 +270,24 @@ protected:
             navMenu->addChild(nextBtn);
         }
 
-        m_askInput = TextInput::create(356.f, "Ask AI: describe decoration for this section...", "chatFont.fnt");
-        m_askInput->setPosition({200.f, 174.f});
+        // Keep the prompt field and its Send action together; Design is submitted here.
+        m_askInput = TextInput::create(278.f, "Ask AI: describe decoration for this section...", "chatFont.fnt");
+        m_askInput->setPosition({168.f, 174.f});
         m_askInput->setMaxCharCount(400);
         m_mainLayer->addChild(m_askInput);
+
+        auto sendMenu = CCMenu::create();
+        sendMenu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(sendMenu);
+        auto sendSprite = ButtonSprite::create("Send");
+        if (sendSprite) {
+            sendSprite->setScale(0.58f);
+            auto sendButton = CCMenuItemSpriteExtra::create(
+                sendSprite, this, menu_selector(DSFGDLWorkspace::onSendAskAI)
+            );
+            sendButton->setPosition({348.f, 174.f});
+            sendMenu->addChild(sendButton);
+        }
 
         auto panel = CCLayerColor::create({22, 27, 42, 245});
         panel->setContentSize({356.f, 82.f});
@@ -297,12 +311,12 @@ protected:
         actionMenu->setPosition({0.f, 0.f});
         m_mainLayer->addChild(actionMenu);
 
-        const char* labels[] = {"Overview", "Analyze", "Design", "Export", "Screenshot"};
-        const float positions[] = {42.f, 121.f, 200.f, 279.f, 358.f};
-        for (int i = 0; i < 5; ++i) {
+        const char* labels[] = {"Overview", "Analyze", "Export", "Screenshot"};
+        const float positions[] = {58.f, 153.f, 248.f, 343.f};
+        for (int i = 0; i < 4; ++i) {
             auto sprite = ButtonSprite::create(labels[i]);
             if (!sprite) continue;
-            sprite->setScale(i == 4 ? 0.43f : 0.49f);
+            sprite->setScale(i == 3 ? 0.43f : 0.49f);
             auto item = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(DSFGDLWorkspace::onAction));
             item->setTag(i);
             item->setPosition({positions[i], 45.f});
@@ -999,6 +1013,10 @@ protected:
         this->showCurrentSectionSummary();
     }
 
+    void onSendAskAI(CCObject*) {
+        this->runDesignCurrentSection();
+    }
+
     void onAction(CCObject* sender) {
         auto item = static_cast<CCMenuItem*>(sender);
         switch (item->getTag()) {
@@ -1009,12 +1027,9 @@ protected:
                 this->runAnalyze(false);
                 break;
             case 2:
-                this->runDesignCurrentSection();
-                break;
-            case 3:
                 this->runExport();
                 break;
-            case 4:
+            case 3:
                 this->captureEditorScreenshot();
                 break;
         }
