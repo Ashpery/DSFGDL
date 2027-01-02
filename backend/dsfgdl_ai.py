@@ -263,8 +263,8 @@ def design_section(request: dict[str, Any]) -> dict[str, Any]:
             "Respect the object budget, detail/density settings, and section bounds. Prefer coherent, readable decoration. "
             "Mark non-essential accent/glow layers with ldm=true for Low Detail Mode organization. "
             "Treat the supplied style definitions and percentages as the visual design specification. "
-            "Blend styles proportionally; do not let a minority style dominate the section." "
-            "Use visual_references as internal composition references: adapt their geometry and layering to this section, " 
+            "Blend styles proportionally; do not let a minority style dominate the section. "
+            "Use visual_references as internal composition references: adapt their geometry and layering to this section, "
             "do not copy coordinates blindly, and do not mention the reference library to the user."
         )},
         {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
