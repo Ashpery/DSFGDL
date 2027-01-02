@@ -21,21 +21,23 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Build with Geode 5.9.0 SDK
-        uses: geode-sdk/build-geode-mod-docker@v1
+        id: build
+        uses: geode-sdk/build-geode-mod@main
         with:
-          target: android64
+          target: Android64
           sdk: given
           path: geode-mod
-          upload: false
 
       - name: Prepare legacy Geode artifact
         shell: bash
+        env:
+          BUILD_OUTPUT: ${{ steps.build.outputs.build-output }}
         run: |
           set -euo pipefail
-          FILE="$(find geode-mod/build-android64 -type f -name '*.geode' -print -quit)"
+          FILE="$(find "$BUILD_OUTPUT" -type f -name '*.geode' -print -quit)"
           if [ -z "$FILE" ]; then
-            echo "No .geode package found in build output"
-            find geode-mod -type f -name '*.geode' -print
+            echo "No .geode package found in build output: $BUILD_OUTPUT"
+            find "$BUILD_OUTPUT" -type f -maxdepth 3 -print || true
             exit 1
           fi
           mkdir -p dist
