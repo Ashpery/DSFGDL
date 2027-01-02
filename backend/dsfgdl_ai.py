@@ -16,6 +16,7 @@ import urllib.request
 from typing import Any
 
 from style_profiles import describe_style_mix, normalize_style_mix
+from visual_reference_library import retrieve_visual_references
 
 ALLOWED_OBJECT_TYPES = {"block", "spike", "slope", "decoration", "glow", "saw", "text", "line"}
 ALLOWED_LEVELS = {"low", "medium", "high"}
@@ -241,6 +242,15 @@ def design_section(request: dict[str, Any]) -> dict[str, Any]:
         "detail": detail,
         "density": density,
         "existing_decoration": request.get("existing_decoration", []),
+        # Internal VRL context: never exposed as a user-facing feature or endpoint.
+        "visual_references": retrieve_visual_references(
+            style_mix=style_mix,
+            instructions=request.get("instructions", ""),
+            section=request.get("section", {}),
+            detail=detail,
+            density=density,
+            limit=5,
+        ),
     }
     messages = [
         {"role": "system", "content": (
@@ -253,7 +263,9 @@ def design_section(request: dict[str, Any]) -> dict[str, Any]:
             "Respect the object budget, detail/density settings, and section bounds. Prefer coherent, readable decoration. "
             "Mark non-essential accent/glow layers with ldm=true for Low Detail Mode organization. "
             "Treat the supplied style definitions and percentages as the visual design specification. "
-            "Blend styles proportionally; do not let a minority style dominate the section."
+            "Blend styles proportionally; do not let a minority style dominate the section." "
+            "Use visual_references as internal composition references: adapt their geometry and layering to this section, " 
+            "do not copy coordinates blindly, and do not mention the reference library to the user."
         )},
         {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
     ]
