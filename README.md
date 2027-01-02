@@ -9,7 +9,7 @@
 - **AI Designer:** creates decoration plans and generates editable Geometry Dash objects.
 - **Ask AI:** lets users give natural-language decoration instructions, refine results with follow-up requests, and choose whether instructions apply to a section or the whole level.
 - **AI Critic:** reviews structured decoration plans and returns actionable revision feedback.
-- **Screenshot Approval:** shows a captured editor screenshot before upload; Continue sends it to AI Designer for visual inspection, while Deny or closing the preview cancels the upload.
+- **Screenshot action:** the in-game workspace has a clearly labelled **Screenshot** button. It captures the editor view and opens an approval preview; Continue sends it for AI Designer inspection, while Deny or closing the preview cancels the upload.
 - **Style Mixing:** combines Modern Glow, Extreme Demon, Artistic, and Detailed Tech styles using user-defined proportions.
 - **Decoration Controls:** adjusts detail, density, object budgets, and Low Detail Mode organization.
 - **Progress Recovery:** saves decoration progress so an interrupted session can be resumed.
@@ -43,6 +43,10 @@ Styles can be combined using user-defined proportions. The proportions guide the
 6. Export creates a separate decorated .gmd copy; the source level is not overwritten.
 
 The screenshot approval popup is a consent gate for sending the captured image. It does not itself apply generated objects to the live editor.
+
+## Backend connection
+
+Fresh installations default to the hosted DSFGDL backend at `https://dsfgdl.onrender.com`. The URL can be changed in DSFGDL's Geode settings. If an existing installation retained an older saved setting, update it there once; changing the default does not overwrite a user's already-saved preference.
 
 ## Architecture
 
