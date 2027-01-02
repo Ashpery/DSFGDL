@@ -82,6 +82,38 @@ def handle_decorate_section(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def handle_critic_preview(payload: dict[str, Any]) -> dict[str, Any]:
+    """Review a genuine host-rendered preview; never invent a preview from plan data."""
+    screenshot = payload.get("screenshot_base64")
+    mime = payload.get("image_mime", "image/png")
+    section = payload.get("section")
+    plan = payload.get("decoration_plan")
+
+    if not isinstance(screenshot, str) or not screenshot.strip():
+        raise AIError("A rendered screenshot_base64 is required for Critic review.")
+    if mime not in {"image/png", "image/jpeg", "image/webp"}:
+        raise AIError("image_mime must be image/png, image/jpeg, or image/webp.")
+    if not isinstance(section, dict) or not isinstance(plan, dict):
+        raise AIError("Critic preview requires section and decoration_plan objects.")
+
+    try:
+        image_bytes = base64.b64decode(screenshot, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise AIError("screenshot_base64 is not valid base64.") from exc
+    if not image_bytes:
+        raise AIError("The rendered screenshot is empty.")
+    if len(image_bytes) > 12 * 1024 * 1024:
+        raise AIError("The rendered screenshot exceeds the 12 MB preview limit.")
+
+    return critique_section({
+        "screenshot_base64": screenshot,
+        "image_mime": mime,
+        "section": section,
+        "decoration_plan": plan,
+        "style_mix": payload.get("style_mix", {}),
+    })
+
+
 def handle_level_export(payload: dict[str, Any]) -> dict[str, Any]:
     level = _import_level_from_payload(payload)
     plans = payload.get("plans")
@@ -181,6 +213,7 @@ class Handler(BaseHTTPRequestHandler):
         routes = {
             "/api/design": design_section,
             "/api/critic": critique_section,
+            "/api/critic-preview": handle_critic_preview,
             "/api/revise": revise_section,
             "/api/voice": synthesize_voice,
             "/api/level/analyze": handle_level_analyze,
