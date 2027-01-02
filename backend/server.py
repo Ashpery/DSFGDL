@@ -29,6 +29,7 @@ from gd_level import (
     serialize_decoration_plan,
 )
 from session_store import SessionError, list_sessions, load_session, save_session
+from preview_renderer import render_plan_png
 
 MAX_BODY = 32 * 1024 * 1024
 LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
@@ -115,6 +116,14 @@ def handle_critic_preview(payload: dict[str, Any]) -> dict[str, Any]:
         "decoration_plan": plan,
         "style_mix": payload.get("style_mix", {}),
     })
+
+
+def handle_preview_render(payload: dict[str, Any]) -> dict[str, Any]:
+    """Render Designer JSON into a real PNG image for user inspection."""
+    section = payload.get("section")
+    plan = payload.get("decoration_plan")
+    png_b64 = render_plan_png(section, plan, payload.get("width", 960), payload.get("height", 360))
+    return {"image_mime": "image/png", "screenshot_base64": png_b64, "preview_kind": "plan_render"}
 
 
 def handle_level_export(payload: dict[str, Any]) -> dict[str, Any]:
@@ -217,6 +226,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/design": design_section,
             "/api/critic": critique_section,
             "/api/critic-preview": handle_critic_preview,
+            "/api/preview/render": handle_preview_render,
             "/api/revise": revise_section,
             "/api/voice": synthesize_voice,
             "/api/level/analyze": handle_level_analyze,
