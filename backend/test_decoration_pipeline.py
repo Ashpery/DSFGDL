@@ -38,6 +38,7 @@ class DecorationPipelineTests(unittest.TestCase):
                 level,
                 render_preview=fake_render,
                 object_budget=100,
+                section_width=1500,
                 progress=events.append,
             )
 
@@ -66,7 +67,9 @@ class DecorationPipelineTests(unittest.TestCase):
         with patch("decoration_pipeline.design_section", return_value=first), patch(
             "decoration_pipeline.critique_section", side_effect=critiques
         ), patch("decoration_pipeline.revise_section", return_value=revised) as revise:
-            result = run_decoration_pipeline(level, render_preview=fake_render, max_revisions=1)
+            result = run_decoration_pipeline(
+                level, render_preview=fake_render, max_revisions=1, section_width=1500
+            )
 
         self.assertEqual(len(previews), 2)
         self.assertIs(previews[0], first)
@@ -85,7 +88,19 @@ class DecorationPipelineTests(unittest.TestCase):
         level = self._level()
         with patch("decoration_pipeline.design_section", return_value={"objects": []}):
             with self.assertRaisesRegex(PipelineError, "screenshot_base64"):
-                run_decoration_pipeline(level, render_preview=lambda *_: {})
+                run_decoration_pipeline(level, render_preview=lambda *_: {}, section_width=1500)
+
+    def test_rejects_designer_over_budget(self):
+        level = self._level()
+        too_many = {"objects": [{"type": "glow", "x": 1, "y": 1}] * 3}
+        with patch("decoration_pipeline.design_section", return_value=too_many):
+            with self.assertRaisesRegex(PipelineError, "exceeded the section object budget"):
+                run_decoration_pipeline(
+                    level,
+                    render_preview=lambda *_: {"screenshot_base64": base64.b64encode(b"x").decode("ascii")},
+                    object_budget=2,
+                    section_width=1500,
+                )
 
 
 if __name__ == "__main__":
