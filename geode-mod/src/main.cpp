@@ -3,6 +3,7 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/web.hpp>
+#include <Geode/cocos/misc_nodes/CCRenderTexture.h>
 
 #include <algorithm>
 #include <cctype>
@@ -158,6 +159,56 @@ Result<matjson::Value> parseBackendResult(web::WebResponse const& res, std::stri
 
 } // namespace
 
+class ScreenshotReviewPopup final : public Popup {
+    std::function<void(bool)> m_decision;
+    bool init(std::string const& imagePath, std::function<void(bool)> decision) {
+        if (!Popup::init(400.f, 280.f)) return false;
+        m_decision = std::move(decision);
+        this->setTitle("Editor Screenshot Preview", "goldFont.fnt", 0.65f, 18.f);
+        auto sprite = CCSprite::create(imagePath.c_str());
+        if (!sprite) return false;
+        auto imageSize = sprite->getContentSize();
+        float scale = std::min(340.f / imageSize.width, 190.f / imageSize.height);
+        sprite->setScale(scale);
+        sprite->setPosition({200.f, 158.f});
+        m_mainLayer->addChild(sprite);
+        auto menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(menu);
+        auto continueSprite = ButtonSprite::create("Continue");
+        auto denySprite = ButtonSprite::create("Deny");
+        if (continueSprite) {
+            continueSprite->setScale(0.65f);
+            auto item = CCMenuItemSpriteExtra::create(continueSprite, this, menu_selector(ScreenshotReviewPopup::onContinue));
+            item->setPosition({135.f, 42.f});
+            menu->addChild(item);
+        }
+        if (denySprite) {
+            denySprite->setScale(0.65f);
+            auto item = CCMenuItemSpriteExtra::create(denySprite, this, menu_selector(ScreenshotReviewPopup::onDeny));
+            item->setPosition({265.f, 42.f});
+            menu->addChild(item);
+        }
+        return true;
+    }
+    void decide(bool approved) {
+        if (m_decision) m_decision(approved);
+        this->removeFromParentAndCleanup(true);
+    }
+    void onContinue(CCObject*) { this->decide(true); }
+    void onDeny(CCObject*) { this->decide(false); }
+public:
+    static ScreenshotReviewPopup* create(std::string const& imagePath, std::function<void(bool)> decision) {
+        auto ret = new ScreenshotReviewPopup();
+        if (ret->init(imagePath, std::move(decision))) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
+
 class DSFGDLWorkspace final : public Popup {
 protected:
     EditorUI* m_editorUI = nullptr;
@@ -245,12 +296,12 @@ protected:
         actionMenu->setPosition({0.f, 0.f});
         m_mainLayer->addChild(actionMenu);
 
-        const char* labels[] = {"Overview", "Analyze", "Design", "Export"};
-        const float positions[] = {65.f, 155.f, 245.f, 335.f};
-        for (int i = 0; i < 4; ++i) {
+        const char* labels[] = {"Overview", "Analyze", "Design", "Export", "Screenshot"};
+        const float positions[] = {42.f, 121.f, 200.f, 279.f, 358.f};
+        for (int i = 0; i < 5; ++i) {
             auto sprite = ButtonSprite::create(labels[i]);
             if (!sprite) continue;
-            sprite->setScale(0.54f);
+            sprite->setScale(i == 4 ? 0.43f : 0.49f);
             auto item = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(DSFGDLWorkspace::onAction));
             item->setTag(i);
             item->setPosition({positions[i], 45.f});
@@ -725,6 +776,56 @@ protected:
         );
     }
 
+    void captureEditorScreenshot() {
+        if (!m_editorUI || !m_editorUI->m_editorLayer) {
+            this->setStatus("Cannot capture screenshot: editor layer is unavailable.", {255, 140, 140});
+            return;
+        }
+        auto winSize = CCDirector::sharedDirector()->getWinSize();
+        auto width = std::max(1, static_cast<int>(winSize.width));
+        auto height = std::max(1, static_cast<int>(winSize.height));
+        auto renderTexture = CCRenderTexture::create(width, height);
+        if (!renderTexture) {
+            this->setStatus("Could not create the screenshot render target.", {255, 140, 140});
+            return;
+        }
+        renderTexture->beginWithClear(0.f, 0.f, 0.f, 1.f);
+        m_editorUI->m_editorLayer->visit();
+        renderTexture->end();
+        auto image = renderTexture->newCCImage(true);
+        if (!image) {
+            this->setStatus("Geometry Dash did not return screenshot image data.", {255, 140, 140});
+            return;
+        }
+        auto saveDir = Mod::get()->getSaveDir();
+        auto directoryResult = file::createDirectoryAll(saveDir);
+        if (!directoryResult) {
+            CC_SAFE_DELETE(image);
+            this->setStatus(fmt::format("Could not create screenshot folder: {}", directoryResult.unwrapErr()), {255, 140, 140});
+            return;
+        }
+        auto screenshotPath = saveDir / "editor-preview.png";
+        bool saved = image->saveToFile(screenshotPath.string().c_str(), true);
+        CC_SAFE_DELETE(image);
+        if (!saved) {
+            this->setStatus("Screenshot capture worked, but PNG encoding failed.", {255, 140, 140});
+            return;
+        }
+        auto pathText = screenshotPath.string();
+        auto popup = ScreenshotReviewPopup::create(pathText, [this, pathText](bool approved) {
+            if (approved) {
+                this->setStatus(fmt::format("Screenshot approved and saved to {}. Critic upload is the next bridge step.", pathText), {175, 245, 195});
+            } else {
+                this->setStatus("Screenshot denied. No Critic review was started.", {255, 200, 130});
+            }
+        });
+        if (!popup) {
+            this->setStatus(fmt::format("Screenshot saved to {}, but the preview popup could not be opened.", pathText), {255, 200, 130});
+            return;
+        }
+        popup->show();
+    }
+
     void runExport() {
         if (m_isBusy) {
             this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
@@ -845,6 +946,9 @@ protected:
                 break;
             case 3:
                 this->runExport();
+                break;
+            case 4:
+                this->captureEditorScreenshot();
                 break;
         }
     }
