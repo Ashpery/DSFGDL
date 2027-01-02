@@ -12,7 +12,9 @@ This directory contains the Geometry Dash integration.
   - Ask AI prompt input + style/budget settings sent to `POST /api/level/decorate-section`.
   - Separate-copy `.gmd` export via `POST /api/level/export` saved into the mod save directory, plus session snapshot persistence via `POST /api/sessions/save`.
 
-This is an internal development prototype, not a release. In-editor screenshot capture for the AI Critic and direct in-editor object insertion remain upcoming milestones.
+- **Screenshot approval gate:** captures the current editor view, opens an in-game image preview, and waits for an explicit Continue or Deny decision. Continue sends the image to the configured AI Designer endpoint; Deny or closing the preview cancels the upload.
+
+This remains a development build. Generated decoration is exported as a separate .gmd copy; generated objects are not automatically inserted into the live editor. A configured AI provider is required for model-backed generation and screenshot inspection.
 
 ## Build
 
