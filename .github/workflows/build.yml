@@ -39,11 +39,11 @@ jobs:
             exit 1
           fi
           mkdir -p dist
-          cp "$FILE" dist/DSFGDL.geode
+          cp "$FILE" dist/DSFGDL-0.3.0.geode
 
       - name: Upload Geode package
         uses: actions/upload-artifact@v7
         with:
-          name: DSFGDL.geode
-          path: dist/DSFGDL.geode
+          name: DSFGDL-0.3.0.geode
+          path: dist/DSFGDL-0.3.0.geode
           if-no-files-found: error
