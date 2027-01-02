@@ -5,9 +5,9 @@
   },
   "id": "ashper.dsfgdl",
   "name": "DSFGDL",
-  "version": "0.24.0",
+  "version": "0.3.0",
   "developer": "Ashper",
-  "description": "DSFGDL is an AI-powered Geometry Dash decoration tool. It analyzes levels, divides them into sections, and automatically creates editable decorations in your chosen style. An AI Critic reviews previews and requests improvements. Exports decorated levels as separate copies, preserving the original gameplay.",
+  "description": "DSFGDL analyzes Geometry Dash levels, generates editable decoration plans, and exports decorated copies. Review editor screenshots before sending them to AI Designer; the original level remains protected.",
   "settings": {
     "editor-ui-title": {
       "type": "title",
