@@ -877,29 +877,13 @@ protected:
             return;
         }
 
-        // Capture the editor scene without DSFGDL's own overlay. Visiting the
-        // running scene while this workspace popup is visible captures the popup
-        // over the editor and can produce a large blank/white panel in the preview.
-        // Keep the full-scene visit (needed for the editor's other scene children),
-        // but temporarily hide DSFGDL UI and restore its visibility immediately.
-        auto* editorMenu = m_editorUI->getChildByID("dsfgdl-editor-menu"_spr);
-        bool workspaceWasVisible = this->isVisible();
-        bool editorMenuWasVisible = editorMenu && editorMenu->isVisible();
-
-        this->setVisible(false);
-        if (editorMenu) editorMenu->setVisible(false);
-
+        // Capture only the actual level editor layer. Visiting the running scene
+        // also draws unrelated UI/popup layers into the render texture; those
+        // overlays were the source of the solid white panel in the preview.
+        // The editor layer contains the level background and placed GD objects.
         renderTexture->beginWithClear(0.f, 0.f, 0.f, 1.f);
-        auto runningScene = CCDirector::sharedDirector()->getRunningScene();
-        if (runningScene) {
-            runningScene->visit();
-        } else {
-            editorLayer->visit();
-        }
+        editorLayer->visit();
         renderTexture->end();
-
-        if (editorMenu) editorMenu->setVisible(editorMenuWasVisible);
-        this->setVisible(workspaceWasVisible);
 
         auto image = renderTexture->newCCImage(true);
         auto saveDir = Mod::get()->getSaveDir();
