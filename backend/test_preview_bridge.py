@@ -15,6 +15,7 @@ import server
 class CriticPreviewBridgeTests(unittest.TestCase):
     def payload(self):
         return {
+            "user_approved": True,
             "screenshot_base64": base64.b64encode(b"test-image-bytes").decode("ascii"),
             "image_mime": "image/png",
             "section": {"bounds": {"left": 0, "right": 900}},
@@ -31,6 +32,12 @@ class CriticPreviewBridgeTests(unittest.TestCase):
         self.assertEqual(sent["image_mime"], "image/png")
         self.assertEqual(sent["screenshot_base64"], self.payload()["screenshot_base64"])
         self.assertEqual(sent["decoration_plan"], {"objects": []})
+
+    def test_rejects_unapproved_preview(self):
+        payload = self.payload()
+        payload["user_approved"] = False
+        with self.assertRaisesRegex(server.AIError, "explicit user approval"):
+            server.handle_critic_preview(payload)
 
     def test_rejects_missing_screenshot(self):
         payload = self.payload()
