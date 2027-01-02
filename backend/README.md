@@ -69,3 +69,19 @@ The backend supports `.gmd`, `.gdlvl`, and live `k4_string` import/export, secti
 The host must supply `render_preview(section, plan)`, returning `{"screenshot_base64": "...", "image_mime": "image/png"}`. The callback must render the current candidate in a real Geometry Dash-compatible preview; it is called again after each revision. The backend deliberately does not claim to provide screenshot rendering itself. The Geode/editor preview-capture bridge is still required before this orchestrator can be invoked end-to-end from the mod.
 
 Run the added tests with the existing unittest command above.
+
+
+## Rendered preview handoff
+
+The backend exposes `POST /api/critic-preview` for a host-rendered section preview.
+The request must include `screenshot_base64`, `image_mime` (PNG, JPEG, or WebP),
+the analyzed `section`, and its `decoration_plan`. The route validates the image
+payload and forwards the real screenshot to the Critic; it never fabricates a
+preview from decoration JSON. Screenshots are limited to 12 MB.
+
+This endpoint is the backend half of the Geode preview bridge. It does **not**
+mean the in-game capture/injection adapter is complete: the Geode mod still
+needs to render a temporary candidate in the editor, capture that rendered
+frame, and POST it to this route. Until that adapter exists, do not mark a
+section as visually reviewed or approved merely because a plan was generated.
+
