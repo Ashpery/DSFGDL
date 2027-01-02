@@ -805,23 +805,30 @@ protected:
             this->setStatus("Cannot capture screenshot: editor layer is unavailable.", {255, 140, 140});
             return;
         }
-        if (m_sections.empty() || !m_sectionPlans.contains(m_currentSection)) {
-            this->setStatus("Design the current section first. The screenshot preview places its actual GD objects temporarily.", {255, 200, 120});
-            return;
-        }
-        auto serializedIt = m_sectionSerializedObjects.find(m_currentSection);
-        if (serializedIt == m_sectionSerializedObjects.end() || serializedIt->second.empty()) {
-            this->setStatus("This section has no serialized GD objects yet. Run Design again to generate them.", {255, 200, 120});
-            return;
+        // Screenshot Test is available before AI Design. If this section has no
+        // generated objects, use a tiny set of ordinary GD blocks as temporary
+        // render probes. They are never saved into the level.
+        bool testMode = m_sections.empty() || !m_sectionPlans.contains(m_currentSection);
+        std::string objectStream;
+        if (testMode) {
+            // Standard serialized GD block objects at the beginning of the level.
+            // This lets users verify object instantiation, rendering, capture and
+            // the Continue/Deny review flow without depending on the AI backend.
+            objectStream = "1,1,2,30,3,30;1,1,2,60,3,30;1,1,2,90,3,30;1,1,2,120,3,30";
+        } else {
+            auto serializedIt = m_sectionSerializedObjects.find(m_currentSection);
+            if (serializedIt == m_sectionSerializedObjects.end() || serializedIt->second.empty()) {
+                this->setStatus("This section has no serialized GD objects yet. Run Ask AI / Send again to generate them.", {255, 200, 120});
+                return;
+            }
+            for (auto const& object : serializedIt->second) {
+                if (!objectStream.empty()) objectStream.push_back(';');
+                objectStream += object;
+            }
         }
 
-        // Build the native GD object stream returned by the backend. These objects
-        // exist only long enough to render the screenshot and are removed immediately.
-        std::string objectStream;
-        for (auto const& object : serializedIt->second) {
-            if (!objectStream.empty()) objectStream.push_back(';');
-            objectStream += object;
-        }
+        // These objects exist only long enough to render the screenshot and are
+        // removed immediately after capture (or on every handled failure path).
         auto created = editorLayer->createObjectsFromString(objectStream, true, true);
         if (!created || created->count() == 0) {
             this->setStatus("Geometry Dash could not instantiate the generated decoration objects.", {255, 140, 140});
@@ -830,6 +837,7 @@ protected:
 
         // Apply preview colors directly to the temporary sprites so the screenshot
         // does not depend on newly allocated color channels being committed to the level.
+        if (!testMode) {
         auto const& plan = m_sectionPlans[m_currentSection];
         if (auto planObjects = plan["objects"].asArray()) {
             auto count = std::min<int>(created->count(), static_cast<int>(planObjects.unwrap().size()));
@@ -854,6 +862,7 @@ protected:
                 auto opacity = spec["opacity"].asDouble().unwrapOr(1.0);
                 object->setOpacity(static_cast<GLubyte>(std::clamp(opacity, 0.0, 1.0) * 255.0));
             }
+        }
         }
 
         auto winSize = CCDirector::sharedDirector()->getWinSize();
@@ -893,7 +902,7 @@ protected:
         auto popup = ScreenshotReviewPopup::create(pathText, [this, pathText](bool approved) {
             if (approved) {
                 this->setStatus(
-                    fmt::format("Real editor screenshot approved (temporary GD objects removed). Saved: {}", pathText),
+                    fmt::format("{} screenshot approved (temporary GD objects removed). Saved: {}", testMode ? "Test" : "AI preview", pathText),
                     {175, 245, 195}
                 );
             } else {
@@ -903,6 +912,9 @@ protected:
         if (!popup) {
             this->setStatus(fmt::format("Screenshot saved to {}, but the preview popup could not be opened.", pathText), {255, 200, 130});
             return;
+        }
+        if (testMode) {
+            this->setStatus("Screenshot Test captured temporary GD blocks without AI Design. Review with Continue or Deny.", {175, 220, 255});
         }
         popup->show();
     }
