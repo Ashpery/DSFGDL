@@ -84,6 +84,9 @@ def handle_decorate_section(payload: dict[str, Any]) -> dict[str, Any]:
 
 def handle_critic_preview(payload: dict[str, Any]) -> dict[str, Any]:
     """Review a genuine host-rendered preview; never invent a preview from plan data."""
+    if payload.get("user_approved") is not True:
+        raise AIError("Critic review requires explicit user approval of the screenshot preview.")
+
     screenshot = payload.get("screenshot_base64")
     mime = payload.get("image_mime", "image/png")
     section = payload.get("section")
