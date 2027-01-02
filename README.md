@@ -13,7 +13,7 @@
 - **Style Mixing:** combines Modern Glow, Extreme Demon, Artistic, and Detailed Tech styles using user-defined proportions.
 - **Decoration Controls:** adjusts detail, density, object budgets, and Low Detail Mode organization.
 - **Progress Recovery:** saves decoration progress so an interrupted session can be resumed.
-- **Level Export:** exports decorated levels in `.gmd` or `.gdlvl` format.
+- **Level Export:** the backend supports `.gmd` and `.gdlvl`; the current Geode workspace exports a separate `.gmd` copy.
 - **Original-Level Protection:** keeps generated decoration in a separate copy and preserves the source level and its gameplay.
 
 ## What DSFGDL consists of
@@ -47,6 +47,10 @@ The screenshot approval popup is a consent gate for sending the captured image. 
 ## Architecture
 
 The Geode mod and Python backend communicate through a shared data format. The backend coordinates level analysis, section management, AI generation, preview review, and export. The Designer and Critic form an iterative creation-and-review cycle, while Ask AI gives users direct control over the visual direction.
+
+## Release notes
+
+See [CHANGELOG.md](CHANGELOG.md) for version history and release-candidate notes.
 
 ## License
 
