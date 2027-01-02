@@ -16,5 +16,11 @@ All notable changes to DSFGDL are documented here.
 - Updated the project documentation to distinguish plan review from screenshot inspection and to clarify that export creates a separate .gmd copy.
 - Kept the existing Geode mod icon at geode-mod/logo.png; it was not replaced with an unverified asset.
 
+### Legacy compatibility build
+- Added a separate Android64 build target for Geometry Dash 2.2081 and Geode 5.9.0.
+- Added an isolated GitHub Actions workflow and a version-specific Geode artifact name.
+- Kept the current Geometry Dash 2.2091 / Geode 6.1.0 build unchanged.
+- This legacy target must pass its own CI build before its package is considered usable.
+
 ### Release status
 This is a release candidate, not a published public release. The repository's release policy still requires a verified end-to-end demonstration of generated editable objects, rendered output, and original-gameplay preservation before public distribution.
