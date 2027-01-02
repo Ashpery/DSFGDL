@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "**"
+      - "!legacy/gd-2.2081-geode-5.9.0"
     paths:
       - "geode-mod/**"
       - ".github/workflows/build.yml"
