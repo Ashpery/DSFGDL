@@ -877,8 +877,16 @@ protected:
             return;
         }
 
+        // Capture the complete visible editor scene, not just EditorLayer.
+        // EditorLayer is only one child of the scene; visiting it directly can
+        // leave portions of the render target uncleared/unrendered on-device.
         renderTexture->beginWithClear(0.f, 0.f, 0.f, 1.f);
-        editorLayer->visit();
+        auto runningScene = CCDirector::sharedDirector()->getRunningScene();
+        if (runningScene) {
+            runningScene->visit();
+        } else {
+            editorLayer->visit();
+        }
         renderTexture->end();
 
         auto image = renderTexture->newCCImage(true);
