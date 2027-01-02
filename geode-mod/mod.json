@@ -1,21 +1,77 @@
 {
   "geode": "5.9.0",
-  "gd": { "android": "2.2081" },
+  "gd": {
+    "android": "2.2081"
+  },
   "id": "ashper.dsfgdl",
   "name": "DSFGDL",
   "version": "0.3.0",
   "developer": "Ashper",
   "description": "DSFGDL analyzes Geometry Dash levels, generates editable decoration plans, and exports decorated copies. Review editor screenshots before sending them to AI Designer; the original level remains protected.",
   "settings": {
-    "editor-ui-title": { "type": "title", "name": "Editor Interface" },
-    "show-editor-button": { "type": "bool", "name": "Show DSFGDL editor button", "description": "Show or hide the DSFGDL button inside the Geometry Dash level editor.", "default": true },
-    "compact-editor-button": { "type": "bool", "name": "Compact editor button", "description": "Use the smaller DSFGDL editor button.", "default": true },
-    "design-title": { "type": "title", "name": "Decoration Defaults" },
-    "default-style": { "type": "string", "name": "Default decoration style", "description": "The style displayed as the default in the DSFGDL workspace.", "default": "Modern Glow", "one-of": ["Modern Glow", "Extreme Demon", "Artistic", "Detailed Tech"] },
-    "object-budget": { "type": "int", "name": "Section object budget", "description": "Maximum number of decoration objects requested per section.", "default": 250, "min": 25, "max": 3000 },
-    "backend-title": { "type": "title", "name": "Backend Connection" },
-    "backend-url": { "type": "string", "name": "Backend URL", "description": "Base URL of the DSFGDL Python backend (for example, your hosted Render URL).", "default": "http://127.0.0.1:8765" },
-    "backend-access-token": { "type": "string", "name": "Backend Access Token", "description": "Bearer token configured as DSFGDL_ACCESS_TOKEN on the hosted backend. Leave empty for local development.", "default": "" },
-    "request-timeout": { "type": "int", "name": "Request timeout (seconds)", "description": "Maximum time to wait for Python backend requests.", "default": 60, "min": 5, "max": 300 }
+    "editor-ui-title": {
+      "type": "title",
+      "name": "Editor Interface"
+    },
+    "show-editor-button": {
+      "type": "bool",
+      "name": "Show DSFGDL editor button",
+      "description": "Show or hide the DSFGDL button inside the Geometry Dash level editor.",
+      "default": true
+    },
+    "compact-editor-button": {
+      "type": "bool",
+      "name": "Compact editor button",
+      "description": "Use the smaller DSFGDL editor button.",
+      "default": true
+    },
+    "design-title": {
+      "type": "title",
+      "name": "Decoration Defaults"
+    },
+    "default-style": {
+      "type": "string",
+      "name": "Default decoration style",
+      "description": "The style displayed as the default in the DSFGDL workspace.",
+      "default": "Modern Glow",
+      "one-of": [
+        "Modern Glow",
+        "Extreme Demon",
+        "Artistic",
+        "Detailed Tech"
+      ]
+    },
+    "object-budget": {
+      "type": "int",
+      "name": "Section object budget",
+      "description": "Maximum number of decoration objects requested per section.",
+      "default": 250,
+      "min": 25,
+      "max": 3000
+    },
+    "backend-title": {
+      "type": "title",
+      "name": "Backend Connection"
+    },
+    "backend-url": {
+      "type": "string",
+      "name": "Backend URL",
+      "description": "DSFGDL hosted Python backend. Change only if you use a different backend.",
+      "default": "https://dsfgdl.onrender.com"
+    },
+    "backend-access-token": {
+      "type": "string",
+      "name": "Backend Access Token",
+      "description": "Bearer token configured as DSFGDL_ACCESS_TOKEN on the hosted backend. Leave empty for local development.",
+      "default": ""
+    },
+    "request-timeout": {
+      "type": "int",
+      "name": "Request timeout (seconds)",
+      "description": "Maximum time to wait for Python backend requests.",
+      "default": 60,
+      "min": 5,
+      "max": 300
+    }
   }
 }
