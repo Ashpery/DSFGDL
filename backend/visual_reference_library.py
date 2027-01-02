@@ -1,105 +1,57 @@
-"""Private Visual Reference Library used internally by the AI Designer.
+"""Private screenshot-backed Visual Reference Library for DSFGDL.
 
-This is deliberately not exposed as a UI feature or HTTP endpoint. It stores
-small, original, geometry-oriented composition references that guide generation
-without copying a finished level or changing gameplay.
+References are real, curated Geometry Dash screenshots stored outside source code.
+Each manifest entry points to an image file and includes descriptive metadata.
+No synthetic/example imagery is bundled.
 """
 from __future__ import annotations
 
+import base64
+import json
+import os
 import re
+from pathlib import Path
 from typing import Any
 
-# Each reference is an original construction recipe, not a screenshot copied
-# from another creator. Coordinates are normalized design-space offsets.
-_REFERENCES: tuple[dict[str, Any], ...] = (
-    {
-        "id": "glow-framed-platform",
-        "styles": ("Modern Glow", "Detailed Tech"),
-        "tags": ("platform", "outline", "glow", "frame", "block"),
-        "composition": "A readable platform silhouette with a restrained outer frame, a darker inset face, and a thin accent line. Keep the play surface visually dominant.",
-        "geometry": [
-            {"type": "line", "x": 0.0, "y": 0.0, "layer": "outline", "color_role": "primary"},
-            {"type": "glow", "x": 0.0, "y": -3.0, "layer": "glow", "opacity": 0.28, "ldm": True},
-            {"type": "decoration", "x": 0.0, "y": 2.0, "layer": "detail", "color_role": "accent"},
-        ],
-    },
-    {
-        "id": "tech-circuit-rails",
-        "styles": ("Detailed Tech", "Modern Glow"),
-        "tags": ("circuit", "tech", "rail", "line", "background"),
-        "composition": "Use parallel thin rails, short perpendicular connectors, and occasional bright nodes. Vary segment lengths; avoid filling every gap.",
-        "geometry": [
-            {"type": "line", "x": 0.0, "y": 0.0, "layer": "structure", "color_role": "primary"},
-            {"type": "line", "x": 0.0, "y": -12.0, "layer": "structure", "color_role": "secondary"},
-            {"type": "glow", "x": 18.0, "y": -6.0, "layer": "glow", "opacity": 0.22, "ldm": True},
-        ],
-    },
-    {
-        "id": "demon-spike-crown",
-        "styles": ("Extreme Demon", "Modern Glow"),
-        "tags": ("spike", "hazard", "danger", "outline", "accent"),
-        "composition": "Frame existing hazard silhouettes with small offset accents and a controlled glow halo. Never add, move, resize, or visually disguise gameplay hazards.",
-        "geometry": [
-            {"type": "decoration", "x": 0.0, "y": 5.0, "layer": "accent", "color_role": "warning"},
-            {"type": "glow", "x": 0.0, "y": 1.0, "layer": "glow", "opacity": 0.18, "ldm": True},
-        ],
-    },
-    {
-        "id": "artistic-arc-motif",
-        "styles": ("Artistic", "Modern Glow"),
-        "tags": ("arc", "curve", "ornament", "background", "composition"),
-        "composition": "Build an implied arc from separated short line segments and sparse ornament points. Preserve negative space around the gameplay path.",
-        "geometry": [
-            {"type": "line", "x": -18.0, "y": -8.0, "layer": "background", "color_role": "secondary"},
-            {"type": "line", "x": 0.0, "y": 0.0, "layer": "background", "color_role": "primary"},
-            {"type": "decoration", "x": 18.0, "y": -8.0, "layer": "accent", "color_role": "accent"},
-        ],
-    },
-    {
-        "id": "layered-depth-panels",
-        "styles": ("Detailed Tech", "Artistic"),
-        "tags": ("panel", "depth", "background", "layer", "block"),
-        "composition": "Create depth using large low-contrast background panels, smaller inset panels, and a few foreground edge accents. Keep contrast behind the player low.",
-        "geometry": [
-            {"type": "block", "x": 0.0, "y": -24.0, "layer": "background", "opacity": 0.24},
-            {"type": "decoration", "x": 0.0, "y": -17.0, "layer": "midground", "color_role": "secondary"},
-            {"type": "line", "x": 0.0, "y": -10.0, "layer": "foreground", "color_role": "accent"},
-        ],
-    },
-    {
-        "id": "glow-column-rhythm",
-        "styles": ("Modern Glow", "Extreme Demon"),
-        "tags": ("column", "rhythm", "glow", "background", "vertical"),
-        "composition": "Repeat vertical light columns with varied spacing and intensity. Use a clear rhythm rather than uniform wallpaper; mark decorative glow as LDM.",
-        "geometry": [
-            {"type": "line", "x": -20.0, "y": 0.0, "layer": "background", "color_role": "secondary"},
-            {"type": "glow", "x": 0.0, "y": 0.0, "layer": "glow", "opacity": 0.20, "ldm": True},
-            {"type": "line", "x": 20.0, "y": 0.0, "layer": "background", "color_role": "secondary"},
-        ],
-    },
-    {
-        "id": "organic-silhouette",
-        "styles": ("Artistic",),
-        "tags": ("organic", "silhouette", "shape", "background"),
-        "composition": "Use asymmetric clusters of simple shapes with varied scale and intentional gaps. Balance the visual mass across the section instead of mirroring every element.",
-        "geometry": [
-            {"type": "decoration", "x": -14.0, "y": -4.0, "layer": "background", "color_role": "primary"},
-            {"type": "decoration", "x": 4.0, "y": 5.0, "layer": "midground", "color_role": "secondary"},
-            {"type": "decoration", "x": 17.0, "y": -9.0, "layer": "accent", "color_role": "accent"},
-        ],
-    },
-    {
-        "id": "industrial-bracework",
-        "styles": ("Detailed Tech", "Extreme Demon"),
-        "tags": ("industrial", "brace", "structure", "beam", "mechanical"),
-        "composition": "Use diagonal braces and occasional support plates to make structures feel engineered. Keep braces behind and away from the gameplay route.",
-        "geometry": [
-            {"type": "line", "x": -12.0, "y": -12.0, "layer": "structure", "color_role": "primary"},
-            {"type": "line", "x": 12.0, "y": 12.0, "layer": "structure", "color_role": "secondary"},
-            {"type": "decoration", "x": 0.0, "y": 0.0, "layer": "joint", "color_role": "accent"},
-        ],
-    },
-)
+DEFAULT_ROOT = Path(__file__).with_name("vrl")
+ALLOWED_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+MAX_REFERENCE_BYTES = 5 * 1024 * 1024
+MAX_REFERENCES = 3
+
+
+def _root() -> Path:
+    return Path(os.getenv("DSFGDL_VRL_DIR", str(DEFAULT_ROOT))).expanduser().resolve()
+
+
+def _load_entries() -> list[dict[str, Any]]:
+    root = _root()
+    manifest = root / "references.json"
+    try:
+        raw = json.loads(manifest.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, json.JSONDecodeError):
+        return []
+    if not isinstance(raw, list):
+        return []
+    return [item for item in raw if isinstance(item, dict)]
+
+
+def _safe_image(root: Path, filename: Any) -> tuple[Path, str] | None:
+    if not isinstance(filename, str) or not filename.strip():
+        return None
+    relative = Path(filename)
+    if relative.is_absolute() or ".." in relative.parts:
+        return None
+    path = (root / relative).resolve()
+    try:
+        path.relative_to(root)
+    except ValueError:
+        return None
+    mime = ALLOWED_MIME.get(path.suffix.lower())
+    if not mime or not path.is_file():
+        return None
+    return path, mime
 
 
 def retrieve_visual_references(
@@ -109,34 +61,53 @@ def retrieve_visual_references(
     section: dict[str, Any] | None = None,
     detail: str = "medium",
     density: str = "medium",
-    limit: int = 5,
+    limit: int = MAX_REFERENCES,
 ) -> list[dict[str, Any]]:
-    """Return a deterministic, style- and intent-relevant subset for one design pass."""
-    text = (instructions or "").lower()
-    section_text = str(section or {}).lower()
-    query = text + " " + section_text
-    ranked: list[tuple[float, str, dict[str, Any]]] = []
-    for item in _REFERENCES:
-        style_score = sum(
-            float(weight) for style, weight in style_mix.items()
-            if style in item["styles"]
-        )
-        tag_score = sum(7.0 for tag in item["tags"] if re.search(r"\b" + re.escape(tag) + r"\b", query))
+    """Load and rank real screenshot references; skip missing/invalid image files."""
+    root = _root()
+    query = (instructions + " " + str(section or {})).lower()
+    ranked: list[tuple[float, str, dict[str, Any], Path, str]] = []
+    for item in _load_entries():
+        image = _safe_image(root, item.get("file"))
+        if image is None:
+            continue
+        path, mime = image
+        try:
+            if path.stat().st_size <= 0 or path.stat().st_size > MAX_REFERENCE_BYTES:
+                continue
+        except OSError:
+            continue
+
+        styles = item.get("styles", [])
+        tags = item.get("tags", [])
+        if not isinstance(styles, list) or not isinstance(tags, list):
+            continue
+        style_score = sum(float(weight) for style, weight in style_mix.items() if style in styles)
+        tag_score = sum(4.0 for tag in tags if isinstance(tag, str) and re.search(r"\b" + re.escape(tag.lower()) + r"\b", query))
         score = style_score + tag_score
-        if detail == "high" and any(tag in item["tags"] for tag in ("circuit", "panel", "brace", "ornament")):
-            score += 5.0
-        if density == "low" and any(tag in item["tags"] for tag in ("glow", "background")):
-            score -= 3.0
-        ranked.append((score, item["id"], item))
-    ranked.sort(key=lambda entry: (-entry[0], entry[1]))
-    chosen = []
-    for score, _, item in ranked[:max(1, min(8, int(limit)))]:
+        if detail == "high" and item.get("detail") == "high":
+            score += 2
+        if density == "low" and item.get("density") == "low":
+            score += 1
         if score <= 0:
             continue
+        ranked.append((score, str(item.get("id", path.stem)), item, path, mime))
+
+    ranked.sort(key=lambda row: (-row[0], row[1]))
+    chosen = []
+    for _, reference_id, item, path, mime in ranked[:max(0, min(MAX_REFERENCES, int(limit)))]:
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if not data or len(data) > MAX_REFERENCE_BYTES:
+            continue
         chosen.append({
-            "reference_id": item["id"],
-            "style_matches": list(item["styles"]),
-            "composition": item["composition"],
-            "geometry_examples": item["geometry"],
+            "reference_id": reference_id,
+            "description": str(item.get("description", ""))[:500],
+            "styles": item.get("styles", []),
+            "tags": item.get("tags", []),
+            "mime": mime,
+            "data_url": "data:" + mime + ";base64," + base64.b64encode(data).decode("ascii"),
         })
     return chosen

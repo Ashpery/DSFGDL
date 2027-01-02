@@ -233,6 +233,15 @@ def design_section(request: dict[str, Any]) -> dict[str, Any]:
     detail = _normalize_control_level(request.get("detail"), "detail")
     density = _normalize_control_level(request.get("density"), "density")
 
+    # Internal VRL: only curated, real screenshot files are eligible.
+    references = retrieve_visual_references(
+        style_mix=style_mix,
+        instructions=request.get("instructions", ""),
+        section=request.get("section", {}),
+        detail=detail,
+        density=density,
+        limit=3,
+    )
     context = {
         "section": request.get("section", {}),
         "style_mix": style_mix,
@@ -242,16 +251,21 @@ def design_section(request: dict[str, Any]) -> dict[str, Any]:
         "detail": detail,
         "density": density,
         "existing_decoration": request.get("existing_decoration", []),
-        # Internal VRL context: never exposed as a user-facing feature or endpoint.
-        "visual_references": retrieve_visual_references(
-            style_mix=style_mix,
-            instructions=request.get("instructions", ""),
-            section=request.get("section", {}),
-            detail=detail,
-            density=density,
-            limit=5,
-        ),
+        "visual_references": [
+            {key: ref[key] for key in ("reference_id", "description", "styles", "tags")}
+            for ref in references
+        ],
     }
+    user_content: list[dict[str, Any]] = [{
+        "type": "text",
+        "text": json.dumps(context, ensure_ascii=False),
+    }]
+    for reference in references:
+        user_content.append({
+            "type": "image_url",
+            "image_url": {"url": reference["data_url"], "detail": "high"},
+        })
+
     messages = [
         {"role": "system", "content": (
             "You are DSFGDL AI Designer, a Geometry Dash decoration designer. "
@@ -264,10 +278,12 @@ def design_section(request: dict[str, Any]) -> dict[str, Any]:
             "Mark non-essential accent/glow layers with ldm=true for Low Detail Mode organization. "
             "Treat the supplied style definitions and percentages as the visual design specification. "
             "Blend styles proportionally; do not let a minority style dominate the section. "
-            "Use visual_references as internal composition references: adapt their geometry and layering to this section, "
-            "do not copy coordinates blindly, and do not mention the reference library to the user."
+            "Study the attached real Geometry Dash screenshots for actual in-game decoration language, shapes, layering, "
+            "color relationships, and density. Adapt their visual techniques to this section; never copy a whole layout, "
+            "coordinates, level identity, or gameplay. If no screenshots are attached, use your own design judgment. "
+            "Do not mention the private reference library to the user."
         )},
-        {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+        {"role": "user", "content": user_content},
     ]
     return validate_decoration_plan(_chat(messages))
 
