@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -406,7 +407,7 @@ protected:
 
     void setStatus(std::string const& text, ccColor3B color = {235, 240, 255}) {
         if (!m_statusArea) return;
-        m_statusArea->setColor(color);
+        m_statusArea->setColor(ccColor4B{color.r, color.g, color.b, 255});
         m_statusArea->setText(text);
     }
 
@@ -915,8 +916,8 @@ protected:
             return;
         }
 
-        const std::string screenshotPath =
-            CCFileUtils::sharedFileUtils()->getWritablePath() + screenshotName;
+        const std::string writablePath = CCFileUtils::sharedFileUtils()->getWritablePath().c_str();
+        const std::string screenshotPath = writablePath + screenshotName;
         std::ifstream screenshotFile(screenshotPath, std::ios::binary);
         if (!screenshotFile) {
             m_isBusy = false;
@@ -936,15 +937,16 @@ protected:
         }
 
         const std::string baseUrl = urlRes.unwrap();
+        auto screenshotPayload = std::make_shared<std::string>(std::move(png));
         auto preview = ScreenshotReviewPopup::create(
             screenshotPath,
-            [this, baseUrl, png = std::move(png)](bool approved) mutable {
+            [this, baseUrl, screenshotPayload](bool approved) mutable {
                 if (!approved) {
                     m_isBusy = false;
                     this->setStatus("Screenshot denied. Nothing was sent to the backend.", {255, 200, 130});
                     return;
                 }
-                this->sendScreenshotToDesigner(baseUrl, std::move(png));
+                this->sendScreenshotToDesigner(baseUrl, std::move(*screenshotPayload));
             }
         );
         if (!preview) {
