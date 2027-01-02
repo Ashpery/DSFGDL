@@ -1,0 +1,49 @@
+name: Build DSFGDL 0.3.0 (Legacy GD 2.2081 / Geode 5.9.0)
+
+on:
+  push:
+    branches:
+      - "legacy/gd-2.2081-geode-5.9.0"
+    paths:
+      - "geode-mod/**"
+      - ".github/workflows/build-legacy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Android64 (GD 2.2081 / Geode 5.9.0)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build with Geode 5.9.0 SDK
+        uses: geode-sdk/build-geode-mod-docker@v1
+        with:
+          target: android64
+          sdk: given
+          path: geode-mod
+          upload: false
+
+      - name: Prepare legacy Geode artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE="$(find geode-mod/build-android64 -type f -name '*.geode' -print -quit)"
+          if [ -z "$FILE" ]; then
+            echo "No .geode package found in build output"
+            find geode-mod -type f -name '*.geode' -print
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$FILE" dist/DSFGDL-0.3.0-GD-2.2081-Geode-5.9.0.geode
+
+      - name: Upload legacy Geode package
+        uses: actions/upload-artifact@v7
+        with:
+          name: DSFGDL-0.3.0-GD-2.2081-Geode-5.9.0.geode
+          path: dist/DSFGDL-0.3.0-GD-2.2081-Geode-5.9.0.geode
+          if-no-files-found: error
