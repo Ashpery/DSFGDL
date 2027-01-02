@@ -8,7 +8,8 @@
 - **Section-Based Decoration:** divides a level into sections for focused decoration and review.
 - **AI Designer:** creates decoration plans and generates editable Geometry Dash objects.
 - **Ask AI:** lets users give natural-language decoration instructions, refine results with follow-up requests, and choose whether instructions apply to a section or the whole level.
-- **AI Critic:** reviews rendered previews, identifies visual problems, and sends structured feedback to the Designer.
+- **AI Critic:** reviews structured decoration plans and returns actionable revision feedback.
+- **Screenshot Approval:** shows a captured editor screenshot before upload; Continue sends it to AI Designer for visual inspection, while Deny or closing the preview cancels the upload.
 - **Style Mixing:** combines Modern Glow, Extreme Demon, Artistic, and Detailed Tech styles using user-defined proportions.
 - **Decoration Controls:** adjusts detail, density, object budgets, and Low Detail Mode organization.
 - **Progress Recovery:** saves decoration progress so an interrupted session can be resumed.
@@ -20,7 +21,8 @@
 - **Geode mod (C++):** integrates DSFGDL into Geometry Dash and provides its in-game interface.
 - **Python backend:** coordinates level analysis, section management, generation, review, and export.
 - **AI Designer:** plans and creates decorations as editable in-game objects.
-- **AI Critic:** evaluates rendered previews and provides improvement feedback to the Designer.
+- **AI Critic:** evaluates generated decoration plans and provides improvement feedback to the Designer.
+- **AI Designer screenshot inspection:** checks a user-approved screenshot of the current editor view and reports visible decoration strengths and issues.
 
 ## Decoration styles
 
@@ -31,14 +33,16 @@
 
 Styles can be combined using user-defined proportions. The proportions guide the overall visual direction; they are not quotas for generating specific objects.
 
-## How the AI decoration cycle works
+## How the current decoration workflow works
 
 1. DSFGDL analyzes the level and divides it into sections.
-2. The AI Designer creates editable decoration for a section, using the selected styles and any Ask AI instructions.
-3. Geometry Dash renders a preview of the section.
-4. The AI Critic reviews the preview and sends structured feedback to the Designer.
-5. The Designer revises the decoration based on that feedback.
-6. Completed sections are combined into a separate decorated level copy.
+2. The AI Designer creates an editable Geometry Dash decoration plan for a section, using the selected style and Ask AI instructions.
+3. The AI Critic reviews the structured plan and can request a revision.
+4. The user can capture the current editor view. DSFGDL opens a screenshot preview before any upload.
+5. **Continue** sends the screenshot to AI Designer for visual inspection; **Deny** or closing the preview cancels the upload.
+6. Export creates a separate decorated .gmd copy; the source level is not overwritten.
+
+The screenshot approval popup is a consent gate for sending the captured image. It does not itself apply generated objects to the live editor.
 
 ## Architecture
 
