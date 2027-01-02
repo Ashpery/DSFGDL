@@ -60,3 +60,12 @@ python3 -m unittest discover -s backend -p "test_*.py" -v
 ## Current boundary
 
 The backend supports `.gmd`, `.gdlvl`, and live `k4_string` import/export, section analysis, AI Designer/Critic/Revise, GD object serialization into separate level copies, and session persistence. The Geode C++ mod (`geode-mod/src/main.cpp`) connects to `/health`, `/api/level/analyze`, `/api/level/decorate-section`, `/api/level/export`, and `/api/sessions/save`, saving exported `.gmd` copies into the mod save directory. In-editor screenshot capture for the AI Critic and direct in-editor object insertion remain upcoming milestones. The AI provider must support the Chat Completions API; the Critic additionally requires image input support. Character voice synthesis is available as a backend endpoint, but automatic playback is not wired into a dialogue interface yet.
+
+
+## Sequential decoration orchestrator (new)
+
+`decoration_pipeline.py` provides `run_decoration_pipeline(level, render_preview=...)`. It analyzes the level, designs each section within a global object budget, requests a rendered preview, sends that screenshot to the Critic, and revises rejected sections up to a configurable limit. It then exports a separate level copy and reports per-section approval, score, issues, revision count, and progress events.
+
+The host must supply `render_preview(section, plan)`, returning `{"screenshot_base64": "...", "image_mime": "image/png"}`. The callback must render the current candidate in a real Geometry Dash-compatible preview; it is called again after each revision. The backend deliberately does not claim to provide screenshot rendering itself. The Geode/editor preview-capture bridge is still required before this orchestrator can be invoked end-to-end from the mod.
+
+Run the added tests with the existing unittest command above.
