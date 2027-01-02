@@ -146,7 +146,10 @@ std::string extractBackendError(web::WebResponse const& res, std::string_view ur
         if (!errMsg.empty()) {
             return fmt::format("Cannot reach backend ({}): {}", url, errMsg);
         }
-        return fmt::format("Cannot reach backend at {}. Is server.py running?", url);
+        return fmt::format(
+            "No response from backend at {}. The request may have timed out or the connection may have failed; check the backend URL and network, then retry.",
+            url
+        );
     }
     if (auto jsonRes = res.json()) {
         auto const& json = jsonRes.unwrap();
@@ -797,15 +800,22 @@ protected:
         }
 
         const std::string baseUrl = urlRes.unwrap();
+        auto style = Mod::get()->getSettingValue<std::string>("default-style");
+        if (style.empty()) style = "Modern Glow";
+        std::string instructions = m_askInput ? trimCopy(m_askInput->getString()) : "";
         auto body = matjson::makeObject({
             { "screenshot_base64", encodeBase64(png) },
-            { "image_mime", "image/png" }
+            { "image_mime", "image/png" },
+            { "level_name", m_levelName },
+            { "section", m_sections.empty() ? matjson::Value::object() : m_sections[m_currentSection] },
+            { "style_mix", matjson::makeObject({{ style, 100 }}) },
+            { "instructions", instructions }
         });
 
         m_actionTask.spawn(
             "DSFGDL Send Screenshot to Designer",
             makeBackendRequest()
-                .timeout(asp::Duration::fromSecs(this->requestTimeoutSeconds()))
+                .timeout(asp::Duration::fromSecs(std::max<int64_t>(180, this->requestTimeoutSeconds())))
                 .bodyJSON(body)
                 .post(baseUrl + "/api/designer/inspect-screenshot"),
             [this, baseUrl](web::WebResponse res) {
