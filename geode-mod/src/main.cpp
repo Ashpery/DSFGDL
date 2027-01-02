@@ -363,7 +363,7 @@ protected:
         actionMenu->setPosition({0.f, 0.f});
         m_mainLayer->addChild(actionMenu);
 
-        const char* labels[] = {"Overview", "Analyze", "Ask AI", "Send", "Design", "Critic", "Cycle", "Export"};
+        const char* labels[] = {"Overview", "Analyze", "Ask AI", "Screenshot", "Design", "Critic", "Cycle", "Export"};
         const float positions[] = {25.f, 75.f, 125.f, 175.f, 225.f, 275.f, 325.f, 375.f};
         for (int i = 0; i < 8; ++i) {
             auto sprite = ButtonSprite::create(labels[i]);
