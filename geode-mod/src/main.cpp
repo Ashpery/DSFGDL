@@ -899,7 +899,7 @@ protected:
         }
 
         auto pathText = screenshotPath.string();
-        auto popup = ScreenshotReviewPopup::create(pathText, [this, pathText](bool approved) {
+        auto popup = ScreenshotReviewPopup::create(pathText, [this, pathText, testMode](bool approved) {
             if (approved) {
                 this->setStatus(
                     fmt::format("{} screenshot approved (temporary GD objects removed). Saved: {}", testMode ? "Test" : "AI preview", pathText),
