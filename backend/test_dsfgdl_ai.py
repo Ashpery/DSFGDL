@@ -88,8 +88,13 @@ class AIPipelineBehaviorTests(unittest.TestCase):
                 "decoration_plan": {"objects": []},
                 "critique": {"approved": True, "issues": [], "revision_instructions": []},
             })
-        self.assertIn("Keep it clean", captured["user"])
-        self.assertNotIn("Apply these AI Critic corrections", captured["user"])
+        user_content = captured["user"]
+        if isinstance(user_content, list):
+            user_text = next(part["text"] for part in user_content if part.get("type") == "text")
+        else:
+            user_text = user_content
+        self.assertIn("Keep it clean", user_text)
+        self.assertNotIn("Apply these AI Critic corrections", user_text)
 
     def test_response_format_modes_and_diagnostics(self):
         with patch.dict(os.environ, {"DSFGDL_RESPONSE_FORMAT": "auto", "DSFGDL_API_KEY": "sk-secret"}, clear=False):
