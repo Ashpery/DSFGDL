@@ -253,7 +253,7 @@ class BackendHTTPServerTests(unittest.TestCase):
                 with urllib.request.urlopen(base + "/health", timeout=5) as resp:
                     health = json.loads(resp.read().decode("utf-8"))
                     self.assertTrue(health["ok"])
-                    self.assertEqual(health["version"], "0.2")
+                    self.assertEqual(health["version"], "0.3.0")
 
                 # Analyze .gmd level via HTTP
                 gmd_b64 = base64.b64encode(_make_sample_gmd_bytes("HTTP Level")).decode("ascii")
