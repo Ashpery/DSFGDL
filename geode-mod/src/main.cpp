@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <string>
@@ -115,6 +117,26 @@ Result<ByteVector> decodeBase64(std::string_view input) {
     return Ok(std::move(out));
 }
 
+std::string encodeBase64(std::string_view input) {
+    static constexpr char alphabet[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve(((input.size() + 2) / 3) * 4);
+    for (size_t i = 0; i < input.size(); i += 3) {
+        const auto a = static_cast<uint8_t>(input[i]);
+        const auto b = i + 1 < input.size() ? static_cast<uint8_t>(input[i + 1]) : 0;
+        const auto c = i + 2 < input.size() ? static_cast<uint8_t>(input[i + 2]) : 0;
+        const uint32_t value = (static_cast<uint32_t>(a) << 16)
+            | (static_cast<uint32_t>(b) << 8)
+            | static_cast<uint32_t>(c);
+        out.push_back(alphabet[(value >> 18) & 0x3F]);
+        out.push_back(alphabet[(value >> 12) & 0x3F]);
+        out.push_back(i + 1 < input.size() ? alphabet[(value >> 6) & 0x3F] : '=');
+        out.push_back(i + 2 < input.size() ? alphabet[value & 0x3F] : '=');
+    }
+    return out;
+}
+
 std::string extractBackendError(web::WebResponse const& res, std::string_view url) {
     if (res.cancelled()) {
         return "Request cancelled.";
@@ -124,7 +146,10 @@ std::string extractBackendError(web::WebResponse const& res, std::string_view ur
         if (!errMsg.empty()) {
             return fmt::format("Cannot reach backend ({}): {}", url, errMsg);
         }
-        return fmt::format("Cannot reach backend at {}. Is server.py running?", url);
+        return fmt::format(
+            "No response from backend at {}. The request may have timed out or the connection may have failed; check the backend URL and network, then retry.",
+            url
+        );
     }
     if (auto jsonRes = res.json()) {
         auto const& json = jsonRes.unwrap();
@@ -256,12 +281,12 @@ protected:
         actionMenu->setPosition({0.f, 0.f});
         m_mainLayer->addChild(actionMenu);
 
-        const char* labels[] = {"Overview", "Analyze", "Ask AI", "Design", "Critic", "Cycle", "Export"};
-        const float positions[] = {28.f, 85.f, 142.f, 200.f, 258.f, 315.f, 372.f};
-        for (int i = 0; i < 7; ++i) {
+        const char* labels[] = {"Overview", "Analyze", "Ask AI", "Send", "Design", "Critic", "Cycle", "Export"};
+        const float positions[] = {25.f, 75.f, 125.f, 175.f, 225.f, 275.f, 325.f, 375.f};
+        for (int i = 0; i < 8; ++i) {
             auto sprite = ButtonSprite::create(labels[i]);
             if (!sprite) continue;
-            sprite->setScale(0.36f);
+            sprite->setScale(0.31f);
             auto item = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(DSFGDLWorkspace::onAction));
             item->setTag(i);
             item->setPosition({positions[i], 45.f});
@@ -705,6 +730,134 @@ protected:
         );
     }
 
+    void runSendScreenshot() {
+        if (m_isBusy) {
+            this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
+            return;
+        }
+        auto urlRes = normalizeBackendUrl(Mod::get()->getSettingValue<std::string>("backend-url"));
+        if (!urlRes) {
+            this->setStatus(urlRes.unwrapErr(), {255, 140, 140});
+            return;
+        }
+
+        auto* director = CCDirector::sharedDirector();
+        auto* scene = director ? director->getRunningScene() : nullptr;
+        if (!scene || !m_editorUI) {
+            this->setStatus("Cannot capture the editor screenshot: editor scene is unavailable.", {255, 140, 140});
+            return;
+        }
+
+        auto winSize = director->getWinSize();
+        if (winSize.width <= 0 || winSize.height <= 0) {
+            this->setStatus("Cannot capture the editor screenshot: invalid screen size.", {255, 140, 140});
+            return;
+        }
+        auto* capture = CCRenderTexture::create(
+            static_cast<int>(winSize.width),
+            static_cast<int>(winSize.height)
+        );
+        if (!capture) {
+            this->setStatus("Could not create the screenshot render target.", {255, 140, 140});
+            return;
+        }
+
+        m_isBusy = true;
+        this->setStatus("Capturing the editor view and sending the screenshot to Designer...", {150, 210, 255});
+
+        // Hide DSFGDL itself so the screenshot shows the editor rather than this popup.
+        this->setVisible(false);
+        capture->begin();
+        scene->visit();
+        capture->end();
+        this->setVisible(true);
+
+        if (!capture->saveToFile("dsfgdl-send.png", kCCImageFormatPNG)) {
+            m_isBusy = false;
+            this->setStatus("Screenshot capture failed while saving the PNG.", {255, 140, 140});
+            return;
+        }
+
+        const std::string screenshotPath =
+            CCFileUtils::sharedFileUtils()->getWritablePath() + "dsfgdl-send.png";
+        std::ifstream screenshotFile(screenshotPath, std::ios::binary);
+        if (!screenshotFile) {
+            m_isBusy = false;
+            this->setStatus("Screenshot was saved but could not be read from the game folder.", {255, 140, 140});
+            return;
+        }
+        std::string png(
+            std::istreambuf_iterator<char>(screenshotFile),
+            std::istreambuf_iterator<char>()
+        );
+        if (png.empty() || png.size() > 8 * 1024 * 1024) {
+            m_isBusy = false;
+            this->setStatus(
+                png.empty() ? "Captured screenshot is empty." : "Captured screenshot exceeds the 8 MB limit.",
+                {255, 140, 140}
+            );
+            return;
+        }
+
+        const std::string baseUrl = urlRes.unwrap();
+        auto style = Mod::get()->getSettingValue<std::string>("default-style");
+        if (style.empty()) style = "Modern Glow";
+        std::string instructions = m_askInput ? trimCopy(m_askInput->getString()) : "";
+        auto body = matjson::makeObject({
+            { "screenshot_base64", encodeBase64(png) },
+            { "image_mime", "image/png" },
+            { "level_name", m_levelName },
+            { "section", m_sections.empty() ? matjson::Value::object() : m_sections[m_currentSection] },
+            { "style_mix", matjson::makeObject({{ style, 100 }}) },
+            { "instructions", instructions }
+        });
+
+        m_actionTask.spawn(
+            "DSFGDL Send Screenshot to Designer",
+            makeBackendRequest()
+                .timeout(asp::Duration::fromSecs(std::max<int64_t>(180, this->requestTimeoutSeconds())))
+                .bodyJSON(body)
+                .post(baseUrl + "/api/designer/inspect-screenshot"),
+            [this, baseUrl](web::WebResponse res) {
+                m_isBusy = false;
+                auto parsed = parseBackendResult(res, baseUrl);
+                if (!parsed) {
+                    this->setStatus(parsed.unwrapErr(), {255, 140, 140});
+                    return;
+                }
+
+                auto const& result = parsed.unwrap();
+                std::string report = "Designer screenshot review:\n";
+                auto summary = result["summary"].asString().unwrapOr("Screenshot inspected.");
+                report += summary;
+
+                if (auto issues = result["issues"].asArray()) {
+                    int shown = 0;
+                    for (auto const& issue : issues.unwrap()) {
+                        if (shown++ >= 2) break;
+                        auto severity = issue["severity"].asString().unwrapOr("suggestion");
+                        auto area = issue["area"].asString().unwrapOr("Visible area");
+                        auto problem = issue["problem"].asString().unwrapOr("");
+                        auto fix = issue["suggested_fix"].asString().unwrapOr("");
+                        if (!problem.empty()) {
+                            report += fmt::format("\n{} — {}: {}", severity, area, problem);
+                        }
+                        if (!fix.empty()) report += "\nSuggested fix: " + fix;
+                    }
+                    if (issues.unwrap().empty()) report += "\nNo clear decoration issues found.";
+                }
+
+                if (auto strengths = result["strengths"].asArray()) {
+                    if (!strengths.unwrap().empty()) {
+                        auto strength = strengths.unwrap().front().asString().unwrapOr("");
+                        if (!strength.empty()) report += "\nStrength: " + strength;
+                    }
+                }
+                this->setStatus(report, {190, 220, 255});
+            }
+        );
+    }
+
     void runCriticCurrentSection() {
         if (m_isBusy) {
             this->setStatus("A backend request is already running. Please wait.", {255, 220, 130});
@@ -1074,15 +1227,18 @@ protected:
                 this->runAskDesigner();
                 break;
             case 3:
-                this->runDesignCurrentSection();
+                this->runSendScreenshot();
                 break;
             case 4:
-                this->runCriticCurrentSection();
+                this->runDesignCurrentSection();
                 break;
             case 5:
-                this->runDesignerCriticCycle();
+                this->runCriticCurrentSection();
                 break;
             case 6:
+                this->runDesignerCriticCycle();
+                break;
+            case 7:
                 this->runExport();
                 break;
         }
